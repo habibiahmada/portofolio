@@ -6,6 +6,7 @@ import { HomeBelowFold } from '@/components/sections/home-below-fold'
 import { Press } from '@/components/sections/press'
 import { OpenSource } from '@/components/sections/open-source'
 import { Process } from '@/components/sections/process'
+import { CertificationBadge } from '@/components/sections/certification-badge'
 import { getCompanies } from '@/lib/data/companies'
 import {
   FEATURED_PROJECT_IDS,
@@ -52,6 +53,7 @@ export default async function Home() {
           <>
             <Press />
             <Process />
+            <CertificationBadge />
           </>
         }
       />

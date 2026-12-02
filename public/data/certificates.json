@@ -34,6 +34,17 @@
     "isPinned": true
   },
   {
+    "id": "cert-pinned-aws-ai-practitioner",
+    "org": "aws",
+    "title": "AWS Certified AI Practitioner",
+    "description": "AWS certification (AIF-C01) passed on 28 November 2026 with a scaled score of 806, where 700 is the pass mark, meeting competencies in every domain: AI and ML fundamentals, generative AI, applications of foundation models, responsible AI, and security, compliance, and governance for AI solutions. Valid until 28 November 2029.",
+    "pages": [
+      "https://tjxcfcllkceoauuwurfe.supabase.co/storage/v1/object/public/certificates/aws/aws-certified-ai-practitioner/aws-certified-ai-practitioner.webp"
+    ],
+    "thumb": "https://tjxcfcllkceoauuwurfe.supabase.co/storage/v1/object/public/certificates/aws/aws-certified-ai-practitioner/aws-certified-ai-practitioner.webp",
+    "isPinned": true
+  },
+  {
     "id": "cert-alibaba-cloud",
     "org": "alibaba-cloud",
     "title": "Alibaba Cloud Certification",

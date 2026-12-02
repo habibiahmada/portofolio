@@ -24,7 +24,9 @@ async function queryAllCertificates(): Promise<CertificateRow[]> {
 
 const getAllCertificates = unstable_cache(
   queryAllCertificates,
-  ["certificates-all"],
+  // Bump the key after a direct DB seed: the Data Cache outlives deploys, and
+  // there is no revalidate route for certificates.
+  ["certificates-all-2026-11-29"],
   { revalidate: DATA_REVALIDATE_SECONDS, tags: [DATA_TAGS.certificates] },
 );
 
