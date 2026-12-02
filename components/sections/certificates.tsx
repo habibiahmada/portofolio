@@ -77,7 +77,8 @@ export function Certificates({
                 <div className="h-px flex-1 bg-black/5 dark:bg-white/5" />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
+              {/* Five pinned: one row of five on xl, 3 + 2 on lg, so no card sits alone. */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-5">
                 {initialPinned.map((cert, i) => (
                   <CertificateCard
                     key={cert.id}
