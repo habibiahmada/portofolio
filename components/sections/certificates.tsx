@@ -43,13 +43,17 @@ export function Certificates({
         id="certificates"
         className="py-16 md:py-24 w-full bg-transparent"
       >
-        <PageShell wide className="space-y-12">
+        <PageShell wide>
+          {/* Spacing lives on this inner wrapper: PageShell puts className on its
+              outer pad element, whose only child is the width container, so
+              space-y there never separated the blocks below. */}
+          <div className="space-y-12">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.65, ease: [0.215, 0.61, 0.355, 1] }}
-            className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between"
+            className="space-y-8"
           >
             <div className="max-w-2xl space-y-3">
               <span className="text-xs font-mono tracking-widest text-brand uppercase block">
@@ -67,7 +71,7 @@ export function Certificates({
               </p>
             </div>
 
-            {/* The one verifiable credential leads the section; the cards below are documents. */}
+            {/* The one verifiable credential sits between the intro and the documents. */}
             <AwsBadgeLink
               className="w-36 sm:w-40 md:w-48"
               sizes="(min-width: 768px) 192px, (min-width: 640px) 160px, 144px"
@@ -185,6 +189,7 @@ export function Certificates({
               )}
             </div>
           </motion.div>
+          </div>
         </PageShell>
       </section>
 
