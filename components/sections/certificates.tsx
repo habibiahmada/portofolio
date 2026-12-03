@@ -87,18 +87,24 @@ export function Certificates({
                 <div className="h-px flex-1 bg-black/5 dark:bg-white/5" />
               </div>
 
-              {/* Three columns at most: five cards in one row made each document too small to read. */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
+              {/* Three columns at most: five cards in one row made each document too small to read.
+                  Flex-wrap instead of grid so a short last row (5 = 3 + 2) sits centered.
+                  Widths subtract the gap (1.5rem) so columns match a grid exactly. */}
+              <div className="flex flex-wrap justify-center gap-6">
                 {initialPinned.map((cert, i) => (
-                  <CertificateCard
+                  <div
                     key={cert.id}
-                    id={cert.id}
-                    title={cert.title}
-                    org={cert.org}
-                    thumb={cert.thumb}
-                    index={i}
-                    onOpen={() => handleOpen(cert)}
-                  />
+                    className="grid w-full sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]"
+                  >
+                    <CertificateCard
+                      id={cert.id}
+                      title={cert.title}
+                      org={cert.org}
+                      thumb={cert.thumb}
+                      index={i}
+                      onOpen={() => handleOpen(cert)}
+                    />
+                  </div>
                 ))}
               </div>
             </div>
