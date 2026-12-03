@@ -6,7 +6,8 @@ import { CertificateCard } from "@/components/ui/certificate-card";
 import { CertificateModal } from "@/components/ui/certificate-modal";
 import { PageShell } from "@/components/ui/page-shell";
 import { cn } from "@/lib/utils";
-import { ChevronDown, ChevronUp, Award } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { AwsBadgeLink } from "@/components/sections/certification-badge";
 import type { CertificateRow as CertType } from "@/lib/supabase/types";
 
 const ITEMS_PER_ROW = 4;
@@ -48,37 +49,42 @@ export function Certificates({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.65, ease: [0.215, 0.61, 0.355, 1] }}
-            className="max-w-2xl space-y-3"
+            className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between"
           >
-            <span className="text-xs font-mono tracking-widest text-brand uppercase block">
-              Certificates
-            </span>
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-foreground leading-tight">
-              Licenses &{" "}
-              <span className="text-brand">
-                Certifications
+            <div className="max-w-2xl space-y-3">
+              <span className="text-xs font-mono tracking-widest text-brand uppercase block">
+                Certificates
               </span>
-            </h2>
-            <p className="text-sm md:text-base text-muted-foreground leading-relaxed font-medium max-w-lg">
-              Certificates and awards from courses, bootcamps, and competitions.
-              Open any card to read the original document.
-            </p>
+              <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-foreground leading-tight">
+                Licenses &{" "}
+                <span className="text-brand">
+                  Certifications
+                </span>
+              </h2>
+              <p className="text-sm md:text-base text-muted-foreground leading-relaxed font-medium max-w-lg">
+                Certificates and awards from courses, bootcamps, and competitions.
+                Open any card to read the original document.
+              </p>
+            </div>
+
+            {/* The one verifiable credential leads the section; the cards below are documents. */}
+            <AwsBadgeLink
+              className="w-36 sm:w-40 md:w-48"
+              sizes="(min-width: 768px) 192px, (min-width: 640px) 160px, 144px"
+            />
           </motion.div>
 
           {initialPinned.length > 0 && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="flex items-center gap-2.5">
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand/8 border border-brand/15">
-                  <Award className="w-3 h-3 text-brand" />
-                  <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-brand">
-                    Featured
-                  </span>
-                </div>
+                <span className="text-[11px] font-mono uppercase tracking-widest text-muted-foreground">
+                  Featured
+                </span>
                 <div className="h-px flex-1 bg-black/5 dark:bg-white/5" />
               </div>
 
-              {/* Five pinned: one row of five on xl, 3 + 2 on lg, so no card sits alone. */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-5">
+              {/* Three columns at most: five cards in one row made each document too small to read. */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6">
                 {initialPinned.map((cert, i) => (
                   <CertificateCard
                     key={cert.id}
@@ -86,7 +92,6 @@ export function Certificates({
                     title={cert.title}
                     org={cert.org}
                     thumb={cert.thumb}
-                    isPinned={cert.is_pinned}
                     index={i}
                     onOpen={() => handleOpen(cert)}
                   />
@@ -113,7 +118,6 @@ export function Certificates({
                     title={cert.title}
                     org={cert.org}
                     thumb={cert.thumb}
-                    isPinned={cert.is_pinned}
                     index={i}
                     onOpen={() => handleOpen(cert)}
                   />
