@@ -71,11 +71,13 @@ export function Certificates({
               </p>
             </div>
 
-            {/* The one verifiable credential sits between the intro and the documents. */}
-            <AwsBadgeLink
-              className="w-36 sm:w-40 md:w-48"
-              sizes="(min-width: 768px) 192px, (min-width: 640px) 160px, 144px"
-            />
+            {/* The one verifiable credential sits centered between the intro and the documents. */}
+            <div className="flex justify-center">
+              <AwsBadgeLink
+                className="w-36 sm:w-40 md:w-48"
+                sizes="(min-width: 768px) 192px, (min-width: 640px) 160px, 144px"
+              />
+            </div>
           </motion.div>
 
           {initialPinned.length > 0 && (
