@@ -1,13 +1,14 @@
-# Terminal portfolio (npx & SSH)
+# Terminal portfolio (npx; SSH retired)
 
-Public commands shown on the website hero and floating widget:
+Public command shown on the website hero and floating widget:
 
 ```bash
 npx habibiahmada
-ssh ssh.habibiahmada.dev
 ```
 
-Both launch the same Go/Bubble Tea portfolio TUI. `npx` runs locally; SSH runs on AWS EC2 via [Wish](https://github.com/charmbracelet/wish).
+It runs the Go/Bubble Tea portfolio TUI locally.
+
+> **SSH retired on 2026-11-21.** `ssh ssh.habibiahmada.dev` was shut down together with its AWS EC2 instance (PR #18), and the site no longer shows it. The rest of this page is kept as history in case SSH comes back: the EC2 IP below no longer points to a running server.
 
 ## Why `ssh.habibiahmada.dev` (not the apex domain)
 
