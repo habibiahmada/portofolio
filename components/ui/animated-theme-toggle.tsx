@@ -1,10 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Moon, Sun } from 'lucide-react'
 import { flushSync } from 'react-dom'
 import { useTheme } from 'next-themes'
-import { motion, AnimatePresence } from 'framer-motion'
+import { ControlIcon } from '@/components/ui/control-icon'
 
 function shouldSkipViewTransition() {
   if (typeof document.startViewTransition !== 'function') return true
@@ -39,10 +38,11 @@ function getTransitionOrigin(
 }
 
 /**
- * Simplified theme toggle using the View Transitions API.
- * Expands a circle clip-path from the button position — no dark overlay.
+ * Theme toggle using the View Transitions API: the other theme opens as a
+ * circle from the button. `cell` is an icon in the navbar, `row` a labelled
+ * row in its menu.
  */
-export function AnimatedThemeToggle() {
+export function AnimatedThemeToggle({ variant }: { variant: 'cell' | 'row' }) {
   const { setTheme, resolvedTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -86,46 +86,22 @@ export function AnimatedThemeToggle() {
     transition.finished.finally(cleanup)
   }, [resolvedTheme, setTheme])
 
-  if (!mounted) {
-    return (
-      <div className="w-8 h-8 rounded-full border border-black/5 dark:border-white/10" />
-    )
-  }
-
-  const isDark = resolvedTheme === 'dark'
+  // The theme is only known in the browser. Until then the button keeps its
+  // place but is not shown, so nothing shifts and no wrong label is read out.
+  const isDark = mounted && resolvedTheme === 'dark'
 
   return (
     <button
       ref={buttonRef}
+      type="button"
       onClick={toggleTheme}
-      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className="relative w-11 h-11 md:w-9 md:h-9 flex items-center justify-center rounded-full border border-black/10 dark:border-white/10 hover:border-black/30 dark:hover:border-white/30 transition-colors overflow-hidden cursor-pointer"
+      className={`theme-${variant}`}
+      style={mounted ? undefined : { visibility: 'hidden' }}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        {isDark ? (
-          <motion.span
-            key="moon"
-            initial={{ rotate: -90, scale: 0.5, opacity: 0 }}
-            animate={{ rotate: 0, scale: 1, opacity: 1 }}
-            exit={{ rotate: 90, scale: 0.5, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="absolute text-blue-400"
-          >
-            <Moon size={14} strokeWidth={1.75} />
-          </motion.span>
-        ) : (
-          <motion.span
-            key="sun"
-            initial={{ rotate: 90, scale: 0.5, opacity: 0 }}
-            animate={{ rotate: 0, scale: 1, opacity: 1 }}
-            exit={{ rotate: -90, scale: 0.5, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="absolute text-amber-600 dark:text-amber-400"
-          >
-            <Sun size={14} strokeWidth={1.75} />
-          </motion.span>
-        )}
-      </AnimatePresence>
+      <ControlIcon name={isDark ? 'sun' : 'moon'} />
+      <span className={variant === 'cell' ? 'sr-only' : undefined}>
+        {isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      </span>
     </button>
   )
 }

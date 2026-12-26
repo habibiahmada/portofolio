@@ -5,6 +5,7 @@ import { OPEN_SOURCE_PROJECTS } from "@/lib/data/open-source";
 import { projects } from "@/lib/projects";
 import type { ProjectRow } from "@/lib/supabase/types";
 import { BOOT_SCRIPT, PLAIN_KEY, shouldMove } from "@/lib/home/motion";
+import { homeStore } from "@/lib/home/store";
 import { buildScenes, focusWindow, progress, sceneVars, yAt } from "@/lib/home/timeline";
 
 const catalog = projects as unknown as ProjectRow[];
@@ -211,4 +212,26 @@ it("tells five chapters from 2023 and four steps, without an em dash", () => {
   expect(STEPS).toHaveLength(4);
   const copy = JSON.stringify([CHAPTERS, STEPS, PRESS, homeProjects(featured), homeTools(OPEN_SOURCE_PROJECTS)]);
   expect(copy).not.toContain("\u2014");
+});
+
+describe("homeStore", () => {
+  it("tells subscribers once per change, and not when nothing changed", () => {
+    homeStore.reset();
+    let calls = 0;
+    const stop = homeStore.subscribe(() => calls++);
+    homeStore.set({ active: true, scene: "work" });
+    homeStore.set({ scene: "work" });
+    expect(calls).toBe(1);
+    stop();
+    homeStore.set({ scene: "story" });
+    expect(calls).toBe(1);
+  });
+
+  it("returns to inactive on reset", () => {
+    homeStore.set({ active: true, calm: true });
+    homeStore.handlers = { next() {}, toggleCalm() {}, togglePlain() {} };
+    homeStore.reset();
+    expect(homeStore.get()).toMatchObject({ active: false, scene: null, calm: false });
+    expect(homeStore.handlers).toBeNull();
+  });
 });

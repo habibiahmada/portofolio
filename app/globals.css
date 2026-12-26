@@ -56,6 +56,28 @@
   --navy-btn-bg-hover: #27272a;
   --navy-btn-border: #e4e4e7;
   --navy-btn-text: #09090b;      
+
+  /* Navbar and home page. Neutral whites and greys only, one red. */
+  --page: #ffffff;
+  --sheet: #ededf0;        /* the surface that slides over the page */
+  --bar: #ffffff;
+  --ink: #111114;
+  --on-ink: #ffffff;       /* text on a surface filled with --ink or --accent */
+  --quiet: #4a4a52;
+  --accent: #c01818;
+  --accent-solid: #dc2626; /* red as a surface, with white text */
+  --rule: #cdcdd4;         /* lines of the navbar */
+  --edge: #85858e;         /* outline of round buttons */
+
+  /* Content is at most 1152px wide; backgrounds still run edge to edge. */
+  --pad: max(clamp(20px, 5vw, 64px), (100vw - 1152px) / 2);
+}
+
+/* Room for the round buttons beside the content. */
+@media (min-width: 821px) and (max-width: 1150px) {
+  :root {
+    --pad: 60px;
+  }
 }
 
 .dark {
@@ -100,6 +122,16 @@
   --navy-btn-bg-hover: #e4e4e7;
   --navy-btn-border: #27272a;
   --navy-btn-text: #fafafa;
+
+  --page: #050506;
+  --sheet: #f7f7f8;
+  --bar: #0e0e12;
+  --ink: #fafafa;
+  --on-ink: #050506;
+  --quiet: #b9b9c2;
+  --accent: #ff5a5a;
+  --rule: #3f3f49;
+  --edge: #6d6d78;
 }
 
 /* One visible focus ring for every interactive element, in both themes.
@@ -450,63 +482,6 @@ html:not([data-theme-vt="active"]) header[role="banner"] {
   animation:
     fade-in-up 0s forwards,
     glitch-card 0.5s ease-in-out;
-}
-
-/* ─── Nav Link Glitch Effect ─────────────────────────────────────── */
-
-.nav-link {
-  position: relative;
-  transition: color 0.2s ease;
-}
-
-/* Hover glitch layers — hidden by default */
-.nav-link::before,
-.nav-link::after {
-  content: attr(data-text);
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.1s ease;
-}
-
-.nav-link::before {
-  color: #ef4444;
-  z-index: -1;
-  transform: translate(-1px, 0.5px);
-}
-
-.nav-link::after {
-  color: #3b82f6;
-  z-index: -2;
-  transform: translate(1px, -0.5px);
-}
-
-.dark .nav-link::before {
-  color: #3b82f6;
-}
-
-.dark .nav-link::after {
-  color: #ef4444;
-}
-
-/* Hover: momentary glitch burst */
-.nav-link-wrapper:hover .nav-link::before,
-.nav-link-wrapper:hover .nav-link::after,
-.nav-link-wrapper:focus-within .nav-link::before,
-.nav-link-wrapper:focus-within .nav-link::after {
-  opacity: 0.85;
-}
-
-.nav-link-wrapper:hover .nav-link::before {
-  animation: glitch-split 0.3s ease-in-out;
-}
-
-.nav-link-wrapper:hover .nav-link::after {
-  animation: glitch-split 0.3s ease-in-out reverse;
 }
 
 /* ─── Certificate card entrance animation ────────────────────────────── */
