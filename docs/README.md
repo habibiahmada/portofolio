@@ -1,36 +1,62 @@
-# Documentation
+<div align="center">
 
-Index for humans and coding agents. Prefer **one** page at a time (token economy).
+<h1>Documentation</h1>
 
-**Language:** Developer documentation in this folder is written in **English**. The internal UX audit [ROAST.md](../ROAST.md) is an exception and is written in Indonesian.
+<p>Developer notes for <a href="https://www.habibiahmada.dev">habibiahmada.dev</a>. Read one page at a time.</p>
 
-| Doc | When to read |
-|-----|----------------|
-| [steering.md](./steering.md) | Map of all steering docs / rules / skills |
-| [architecture.md](./architecture.md) | Stack, folders, request flow |
-| [performance.md](./performance.md) | Lighthouse / SSR / images plan (**steering for optimization**) |
-| [performance-tasks.md](./performance-tasks.md) | Full public-page performance task list |
-| [blog.md](./blog.md) | Blog + agent publish: architecture, ADR, cost (**steering**) |
-| [blog-tasks.md](./blog-tasks.md) | Blog implementation checklist (phases 0–4) |
-| [data-and-hosting.md](./data-and-hosting.md) | Supabase schema, env, Vercel |
-| [development.md](./development.md) | Local setup, scripts, testing |
-| [agent-tooling.md](./agent-tooling.md) | Graphify, Ponytail, Cursor skills/rules |
-| [../SECURITY.md](../SECURITY.md) | Auth, admin whitelist, headers |
-| [../AGENTS.md](../AGENTS.md) | Short agent entry map |
+<p>
+  <a href="./architecture.md">Architecture</a> ·
+  <a href="./development.md">Development</a> ·
+  <a href="./data-and-hosting.md">Data and hosting</a> ·
+  <a href="./blog.md">Blog</a> ·
+  <a href="./terminal-ssh.md">Terminal app</a> ·
+  <a href="../README.md">Back to the README</a>
+</p>
 
-## Mental model
+</div>
 
+## Start here
+
+| Page | Read it when you want to |
+|------|--------------------------|
+| [Architecture](./architecture.md) | Find your way around the folders and request flows |
+| [Development](./development.md) | Run, test, and change the site |
+| [Data and hosting](./data-and-hosting.md) | Work with Supabase, environment variables, or Vercel |
+| [Security](../SECURITY.md) | Check write paths, headers, and database rules |
+
+## Features
+
+| Page | Covers |
+|------|--------|
+| [Terminal app](./terminal-ssh.md) | The data the website shares with `npx habibiahmada` |
+| [Blog](./blog.md) | Blog design and decisions |
+| [Blog runbook](./blog-runbook.md) | Daily publishing and troubleshooting |
+| [Performance](./performance.md) | Rendering, images, and JavaScript budget |
+
+## Working with agents
+
+| Page | Covers |
+|------|--------|
+| [Agent entry map](../AGENTS.md) | The short brief for coding agents |
+| [Agent tooling](./agent-tooling.md) | Graphify, Ponytail, project skills and rules |
+| [Steering](./steering.md) | Which document decides what |
+
+## History
+
+Finished plans and dropped ideas, kept for the reasons behind them. They describe the site at the time of writing and may mention parts that no longer exist, such as the admin panel.
+
+- [Performance tasks](./performance-tasks.md)
+- [Blog tasks](./blog-tasks.md)
+- [Blog comments decision](./blog-comments-adr.md) (comments and reactions were removed on 2026-10-17)
+- [Specs and plans](./superpowers) for larger redesigns
+
+## How the parts connect
+
+```mermaid
+flowchart LR
+  Visitor -->|browser| Site[Next.js on Vercel]
+  Terminal["npx habibiahmada"] -->|/api/public| Site
+  Agent[agent-hub] -->|/api/agent/blog + token| Site
+  Seed[Seed scripts] --> DB[(Supabase)]
+  Site --> DB
 ```
-Browser
-  └─ Next.js (Vercel)
-       ├─ Public RSC pages  → should SSR/ISR from Supabase (target state)
-       ├─ Client islands    → animation / modals only
-       ├─ /api/public/*     → JSON for clients that still need it
-       ├─ /api/admin/*      → CRUD (service role + withAdmin)
-       ├─ /api/agent/blog   → Bearer AGENT_BLOG_TOKEN (1 post/day; see blog.md)
-       └─ proxy.ts          → session refresh + /admin gate
-Supabase Postgres + Auth + Storage
-agent-hub scheduler (optional) → POST /api/agent/blog
-```
-
-Current gap: several public sections still use **client** `use-api` hooks → waterfall + skeletons. See [performance.md](./performance.md).
