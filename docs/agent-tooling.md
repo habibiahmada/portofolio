@@ -21,7 +21,7 @@ uv tool install graphifyy
 graphify cursor install          # writes .cursor/rules/graphify.mdc
 graphify update .                # AST re-extract after code changes
 graphify cluster-only . --no-label --no-viz   # communities + GRAPH_REPORT.md
-graphify query "how does withAdmin work"
+graphify query "how does the agent blog api work"
 ```
 
 Agents **must** prefer `graphify query|path|explain` before wide Grep/Read (see rule).

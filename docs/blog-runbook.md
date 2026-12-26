@@ -32,7 +32,7 @@ Gateway and scheduler need `BRAIN_REPO_PATH`, `PORTFOLIO_URL`, `AGENT_BLOG_TOKEN
 
 Env (agent-hub): `BLOG_GATEWAY_CRON=1`, `BLOG_DAILY_HOUR=20`, `BLOG_WEEKLY_WEEKDAY=0` (Sun evening), `BLOG_WEEKLY_IDEA_COUNT=7`.
 
-Optional Vercel: `BLOG_REVIEW_MINUTES=20`, `NEXT_PUBLIC_SITE_URL=https://www.habibiahmada.dev`, `ADMIN_ALLOWED_EMAILS=your-admin@example.com`.
+Optional Vercel: `BLOG_REVIEW_MINUTES=20`, `NEXT_PUBLIC_SITE_URL=https://www.habibiahmada.dev`.
 
 ### Troubleshooting
 
@@ -41,14 +41,13 @@ Optional Vercel: `BLOG_REVIEW_MINUTES=20`, `NEXT_PUBLIC_SITE_URL=https://www.hab
 | Auto-publish not running / deadline equals draft time | Deploy portfolio + set `BLOG_REVIEW_MINUTES=20`; gateway sets timer +20 minutes after draft |
 | Telegram link shows only `/blog/...` | Set `NEXT_PUBLIC_SITE_URL` on Vercel; agent-hub also prefixes `PORTFOLIO_URL` |
 | “Already posted?” question hits 429 | Fixed — status questions no longer trigger POST draft |
-| Admin login fails | Ensure `ADMIN_ALLOWED_EMAILS` on Vercel matches the Supabase Auth email; user must exist under Authentication → Users |
 
 ---
 
 ## Apply preview/review migration
 
 ```bash
-# From portofolio-v2, with Supabase linked
+# From the repository root, with Supabase linked
 supabase db push
 # or run supabase/migrations/20260825160000_blog_preview_review.sql in SQL Editor
 ```
@@ -67,7 +66,7 @@ If the token is compromised or needs rotation:
 2. **Update Vercel:**
    - Go to Vercel Dashboard → Settings → Environment Variables
    - Update `AGENT_BLOG_TOKEN` in Production (and Preview if needed)
-   - Redeploy is NOT required; env vars are read at runtime
+   - Redeploy: Vercel applies changed variables to new deployments only
 
 3. **Update agent-hub:**
    - SSH into EC2
@@ -94,18 +93,10 @@ To remove a post from the public site without deleting it:
    - Find the post by slug or title
    - Change `status` from `published` to `archived`
 
-2. **Via API (admin):**
+2. **Refresh the cached pages:**
    ```bash
-   # Requires admin session cookie
-   curl -X PATCH https://www.habibiahmada.dev/api/admin/blog \
-     -H "Content-Type: application/json" \
-     -d '{"id":"<post-uuid>","status":"archived"}'
-   ```
-
-3. **Revalidate cache** (happens automatically after PATCH, but if needed):
-   ```bash
-   # Trigger revalidation by hitting any blog page
-   curl -s https://www.habibiahmada.dev/blog > /dev/null
+   curl -X POST https://www.habibiahmada.dev/api/agent/blog/revalidate \
+     -H "Authorization: Bearer $AGENT_BLOG_TOKEN"
    ```
 
 ---
@@ -165,37 +156,12 @@ cat /data/runs.json | jq '.[-1]'
 
 ---
 
-## Comment moderation (daily plan)
-
-Comments require login and start as `pending` (see [blog-comments-adr.md](./blog-comments-adr.md)).
-
-**Daily cadence (when posts are live):**
-
-1. Open `/admin/blog` → pick a post → `/admin/blog/[id]`
-2. Approve or reject each pending comment
-3. Reject spam / excessive links without reply
-4. If queue is empty, no action needed
-
-API (admin session):
-
-```bash
-# List comments for a post
-curl -s "https://www.habibiahmada.dev/api/admin/blog/<post-id>/comments"
-
-# Approve
-curl -X PATCH "https://www.habibiahmada.dev/api/admin/blog/<post-id>/comments" \
-  -H "Content-Type: application/json" \
-  -d '{"comment_id":"<id>","status":"approved"}'
-```
-
----
-
 ## Create Storage bucket `blog-covers` (one-time)
 
 1. Supabase Dashboard → Storage → New bucket
 2. Name: `blog-covers`, **public**
 3. Optional: file size limit 200 KB, MIME `image/webp`
-4. Upload via `POST /api/admin/blog/upload` (admin session + multipart `file`)
+4. Upload covers from the Supabase Dashboard
 
 ---
 

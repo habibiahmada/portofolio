@@ -2,31 +2,31 @@
 
 ## Purpose
 
-Personal portfolio for **Habibi Ahmad Aziz** (web developer, Karawang): showcase projects, certificates, collaborators, services, and a blog fed by the agent API. There is no admin panel or visitor login; content is managed through seed scripts and the agent API (content.
+Personal portfolio for **Habibi Ahmad Aziz** (web developer, Karawang): showcase projects, certificates, collaborators, services, and a blog fed by the agent API. There is no admin panel or visitor login; content is managed through seed scripts and the agent API.
 
 ## Stack
 
 | Concern | Technology |
 |---------|------------|
 | Framework | [Next.js 16](https://nextjs.org) App Router (`app/`) |
-| UI | React 19, Tailwind CSS 4, Base UI / shadcn-style primitives |
-| Motion | Home: plain TypeScript scroll engine (`lib/home/engine/`). Other pages: Framer Motion, GSAP (+ ScrollTrigger), custom canvas (`NodeNetwork`) |
-| Data | Supabase JS + `@supabase/ssr` |
+| UI | React 19, Tailwind CSS 4, a few shadcn-style primitives on Base UI |
+| Motion | Home: plain TypeScript scroll engine (`lib/home/engine/`). Other pages: Framer Motion and a canvas background (`NodeNetwork`). Lenis smooths scrolling everywhere |
+| Data | `@supabase/supabase-js`, server side only |
 | DB | PostgreSQL (Supabase) |
-| Auth | Supabase Auth (Google/GitHub OAuth, email/password) + email allowlist |
-| Analytics | `@vercel/analytics` available in deps (wire as needed) |
+| Auth | None for visitors. The agent blog API uses a bearer token |
+| Analytics | `@vercel/analytics` on the home page |
 | Package manager | Bun (`bun.lock`) |
 
 ## Directory map
 
 ```
 app/
-  (public)/          # Marketing pages (home, about, projects)
+  (public)/          # Pages: home, about, projects, services, blog
   api/
     public/          # Unauthenticated JSON APIs
     agent/           # Bearer-token blog API for agent-hub
   layout.tsx         # Root fonts, ThemeProvider, JSON-LD
-  sitemap.ts
+  sitemap.ts, robots.ts
 components/
   home/              # The nine home scenes, their CSS, and the rail
   sections/          # Sections of the other pages, footer
@@ -35,9 +35,9 @@ lib/
   home/              # Scene timeline, boot script, store, scroll engine
   scroll.ts          # The only place that talks to Lenis
   supabase/          # service-role + anon clients, types, api-response
-  hooks/use-api.ts   # Client fetch hooks (migrate off public pages)
-  projects.ts, certificates.ts, …
-scripts/             # seed + export scripts
+  data/              # Cached Supabase reads, project text, open source list
+  hooks/use-api.ts   # Client fetches after first render (project filters, companies)
+scripts/             # Seed scripts and browser checks
 tests/
 docs/                # This documentation
 .cursor/rules/       # Always-on agent steering
@@ -60,13 +60,15 @@ To add a scene: add a component, an entry in `buildScenes`, and optionally an ac
 
 Checks need a running server and a Chromium: `CHROMIUM_PATH=… BASE_URL=http://localhost:3000 node scripts/check-home.mjs [suite]`.
 
-### Public page (current)
+### Other public pages
 
-1. RSC shell renders section components marked `"use client"`.
-2. Hooks call `/api/public/*` after hydration.
-3. Skeletons → data.
+1. The page is a server component. It reads through `lib/data/*`, which wraps the Supabase queries in `unstable_cache` with a one-day window and a tag per kind of data.
+2. The HTML already contains the content. Client components add filters, modals, and motion.
+3. `lib/hooks/use-api.ts` is used only where the client needs more data after the first render: the project archive and the companies strip.
 
-**Target:** server queries Supabase in the page/layout → HTML includes content → client islands hydrate for motion only.
+### Terminal app
+
+`npx habibiahmada` reads `/api/public/terminal/projects`, `/case-studies`, `/certificates`, and `/terminal/open-source`. Changing the shape of those responses breaks installed copies of the app, so only add fields. See [terminal-ssh.md](./terminal-ssh.md).
 
 ### Writes
 
@@ -78,21 +80,19 @@ There is no interactive auth. Writes happen only on the server:
 
 Security headers are set in `next.config.mjs`. See `SECURITY.md`.
 
-## Key symbols (from graphify)
+## Key symbols
 
-High-degree nodes agents should know:
+- `getSupabaseAnonClient` for reads, `getSupabaseAdmin` for server-side writes (`lib/supabase/server.ts`)
+- `ok`, `fail`, `serverError` for API responses (`lib/supabase/api-response.ts`)
+- `buildScenes` and `createEngine` for the home page (`lib/home/`)
 
-- `getSupabaseAnonClient` / `getSupabaseAdmin`
-- `ok` / `fail` / `serverError` (`lib/supabase/api-response.ts`)
-- `useApi` family (`lib/hooks/use-api.ts`) — public-page antipattern for SSR goals
-
-Refresh: `graphify query "agent blog api"` or read `graphify-out/GRAPH_REPORT.md`.
+Look things up with `graphify query "agent blog api"`.
 
 ## What this is not
 
 - Not a multi-tenant CMS
 - Not a Puck/page-builder product (performance work uses native Next.js)
 
-## Planned: blog + agent publisher
+## Blog
 
-Phase 0 (docs) is complete. Implementation starts at phase 1. Daily English Markdown posts via Bearer token API, SSR/ISR public `/blog`, no private server, images deferred (dynamic OG first). Full ADR + phases: [blog.md](./blog.md) · tasks: [blog-tasks.md](./blog-tasks.md).
+Posts are Markdown rows in Supabase, written by the agent API and rendered on the server at `/blog`. Every write calls `revalidateTag("blog")`, so a new post shows up right away. Design: [blog.md](./blog.md). Daily use: [blog-runbook.md](./blog-runbook.md).

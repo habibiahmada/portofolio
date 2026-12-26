@@ -1,57 +1,51 @@
-# Terminal portfolio (npx; SSH retired)
-
-Public command shown on the website hero and floating widget:
+# Terminal app
 
 ```bash
 npx habibiahmada
 ```
 
-It runs the Go/Bubble Tea portfolio TUI locally.
+This opens the same portfolio in a terminal. It is a Go app in its own repository, [habibiahmada/portofolio-terminal](https://github.com/habibiahmada/portofolio-terminal), published to npm as [`habibiahmada`](https://www.npmjs.com/package/habibiahmada).
 
-> **SSH retired on 2026-11-21.** `ssh ssh.habibiahmada.dev` was shut down together with its AWS EC2 instance (PR #18), and the site no longer shows it. The rest of this page is kept as history in case SSH comes back: the EC2 IP below no longer points to a running server.
+## How it gets its data
 
-## Why `ssh.habibiahmada.dev` (not the apex domain)
-
-| Host | Role | SSH on port 22 |
-|------|------|----------------|
-| `habibiahmada.dev` | Website (Cloudflare → Vercel) | No — proxied through Cloudflare |
-| `ssh.habibiahmada.dev` | Portfolio SSH (EC2) | Yes — direct A record to EC2 |
-
-The apex domain cannot serve HTTPS on Vercel and public SSH on EC2 at the same time on Cloudflare’s free plan. A dedicated subdomain keeps the website unchanged.
-
-## DNS (Cloudflare)
-
-Add one record in the `habibiahmada.dev` zone:
-
-| Type | Name | Content | Proxy status |
-|------|------|---------|--------------|
-| A | `ssh` | EC2 public IP (`52.55.210.120`) | **DNS only** (grey cloud) |
-
-Verify:
-
-```bash
-dig +short ssh.habibiahmada.dev A
-# Must return the EC2 IP, not 104.x / 172.x (Cloudflare proxy)
-
-ssh ssh.habibiahmada.dev
-# Opens the portfolio TUI (no username required)
+```mermaid
+flowchart LR
+  DB[(Supabase)] --> Site["/api/public/*"]
+  Files["lib/data/*.ts"] --> Site
+  Site -->|at startup| App["npx habibiahmada"]
+  Site -->|make sync-data| Copy[Offline copy in the binary]
+  Copy -->|no internet| App
 ```
 
-## Availability
+| Data | Endpoint | Source here |
+|------|----------|-------------|
+| Projects | `/api/public/terminal/projects` | Supabase and `lib/data/terminal-export.ts` |
+| Case studies | `/api/public/case-studies` | `lib/data/case-studies.ts`, `project-briefs.ts` |
+| Certificates | `/api/public/certificates` | Supabase |
+| Open source | `/api/public/terminal/open-source` | `lib/data/open-source.ts` |
 
-SSH shares the EC2 instance with the Telegram agent hub. The instance may be stopped outside scheduled windows. If SSH fails to connect, use `npx habibiahmada` instead.
+Installed copies of the app keep calling these endpoints. Add fields if you need to, but do not rename or remove any.
 
-## Related repos & docs
+## Keeping both in sync
 
-| Resource | Location |
-|----------|----------|
-| Terminal source | `habibiahmada/portofolio-terminal` |
-| npm package | `habibiahmada@0.0.2` on npm |
-| Deploy & DNS details | terminal repo `docs/deployment.md` |
-| User guide | terminal repo `docs/user-guide.md` |
+Projects, case studies, certificates, and open source entries appear in the app as soon as the website serves them. Two things need a hand:
 
-## Website integration
+1. **The offline copy.** In the terminal repository run `make sync-data`, commit the result, and release.
+2. **Text that has no endpoint.** Change it in both places:
 
-- Hero copy: `components/home/hero.tsx`
-- Floating widget: `components/ui/terminal-shell-widget.tsx`
-- Loaded on all public pages via `app/(public)/layout.tsx`
+| Website | Terminal app |
+|---------|--------------|
+| `components/sections/about-timeline.tsx` | `internal/data/experience.go` |
+| `components/sections/services.tsx` | `internal/data/services.go` |
+| `components/sections/process.tsx` | `internal/data/process.go` |
+| `components/sections/about-tech-stack.tsx` | `internal/data/skills.go` |
+| `lib/site-metadata.ts` (links, email) | `internal/data/profile.go`, `socials.go` |
+| `lib/data/home.ts` (press, schools and teams) | `internal/data/press.go`, `companies.go` |
+
+## On the website
+
+The floating button in `components/ui/terminal-shell-widget.tsx` shows the command. `app/(public)/layout.tsx` loads it on every public page.
+
+## SSH access (retired)
+
+`ssh ssh.habibiahmada.dev` ran the same app on an AWS EC2 instance. Both were shut down on 2026-11-21, and the website no longer mentions it.

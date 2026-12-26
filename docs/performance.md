@@ -4,6 +4,8 @@
 
 Cursor loads `.cursor/rules/performance-optimization.mdc` and skill `.cursor/skills/performance-optimization/SKILL.md` when working on this.
 
+> **Note:** most of this plan has shipped: the image optimizer is on, pages read data on the server, and GSAP is gone. The tables below show the starting point. For the current setup see [architecture.md](./architecture.md).
+
 ## Baseline problems (as of steering date)
 
 | Issue | Where | Impact |

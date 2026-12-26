@@ -2,7 +2,7 @@
 
 ## Database (Supabase / PostgreSQL)
 
-Project: **supabase-portofolio** — linked via Supabase CLI (`supabase link --project-ref <your-project-ref>`).
+Project: **supabase-portofolio**, linked via Supabase CLI (`supabase link --project-ref <your-project-ref>`).
 
 Tables (see `lib/supabase/types.ts`):
 
@@ -11,21 +11,19 @@ Tables (see `lib/supabase/types.ts`):
 | `projects` | Portfolio items (bilingual titles/descriptions, tags, URLs, year, image) |
 | `certificates` | Certs with `pages[]`, thumb, `is_pinned` |
 | `companies` | Collaborator logos |
-| `allowed_users` | Extra allowlist rows (alongside env emails) |
+| `allowed_users` | Left over from the removed admin panel; nothing reads it |
 | `blog_posts` | Blog articles (Markdown body, category, tags, SEO fields, status, source) |
 
 **Cleanup (2026-07-28):** dropped unused legacy CMS tables (`articles`, `certifications`, `experiences`, `faqs`, `hero_sections`, `services`, `statistics`, `testimonials`, `tools_logo`, translation tables, `contacts`, `email_templates`). Migration: `supabase/migrations/20260728130000_drop_legacy_cms_tables.sql`.
 
 **Blog migrations:** `20260825120000_create_blog_posts.sql`. Reactions and comments were added in `20260825140000` / `20260825150000` and dropped in `20261017130000_drop_reactions_and_comments.sql`.
 
-Active row counts after cleanup: projects 10 · companies 5 · certificates 52 · allowed_users 1.
-
 RLS: public `SELECT` on `projects` / `companies` / `certificates`; published-only on `blog_posts`. All writes use `SUPABASE_SERVICE_ROLE_KEY` on the server (bypasses RLS).
 
 Access patterns:
 
 - **Public reads:** anon key via server client or `/api/public/*`
-- **Admin writes:** `SUPABASE_SERVICE_ROLE_KEY` through `getSupabaseAdmin()` only on server
+- **Server writes:** `SUPABASE_SERVICE_ROLE_KEY` through `getSupabaseAdmin()` only on server
 - **RLS:** enabled on Supabase; do not expose service role to the browser
 
 Direct Postgres URL (`POSTGRES_URL`) is for seeding/scripts (`scripts/`), not for the Next request path in normal use.
@@ -41,12 +39,9 @@ supabase migration list --linked
 
 `db dump` / `db pull` need Docker Desktop. Schema changes can still be applied with `supabase db query --linked -f supabase/migrations/….sql` then `supabase migration repair --status applied <version>`.
 
-## Auth & admin
+## Access
 
-- Providers: Google, GitHub, email/password (Supabase)
-- Gate: `ADMIN_ALLOWED_EMAILS` (+ DB allowlist as implemented)
-- Session cookies: `@supabase/ssr` refreshed in `proxy.ts`
-- Details: [SECURITY.md](../SECURITY.md)
+There is no login and no admin panel. Writes come from the seed scripts and the agent blog API. Details: [SECURITY.md](../SECURITY.md).
 
 ## Environment
 
@@ -56,31 +51,29 @@ Copy `.env.example` → `.env.local`:
 |----------|---------|
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server admin ops only |
-| `NEXT_PUBLIC_SITE_URL` | Canonical site / OAuth redirects |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side writes and seed scripts |
+| `NEXT_PUBLIC_SITE_URL` | Canonical site URL |
 | `POSTGRES_URL` | Optional direct DB for scripts |
-| `ADMIN_ALLOWED_EMAILS` | Comma-separated admin emails |
 | `AGENT_BLOG_TOKEN` | Bearer token for agent-hub blog publisher (`POST /api/agent/blog`) |
-| `TEST_BYPASS_KEY` | **Dev/test only** — remove in production |
+| `BLOG_REVIEW_MINUTES` | Minutes a draft waits before it is published (default 20) |
 
 ## Hosting
 
 | Piece | Where |
 |-------|--------|
 | Next.js app | **Vercel** (Git-connected repo; `main` auto-deploys) |
-| Database / Auth / Storage | **Supabase** cloud project |
+| Database and Storage | **Supabase** cloud project |
 | Blog covers (optional) | Supabase Storage bucket `blog-covers` (WebP ≤ 200 KB) |
-| Images | Prefer Supabase Storage URLs through `next/image` once optimization is on |
+| Images | Supabase Storage through `next/image` (AVIF and WebP, cached for 31 days) |
 | Domain | Production site: `https://www.habibiahmada.dev` (see metadata) |
-| Terminal SSH | Retired on 2026-11-21 with its EC2 instance; use `npx habibiahmada` (history in [terminal-ssh.md](./terminal-ssh.md)) |
-| Terminal local | `npx habibiahmada` — npm package `habibiahmada` |
+| Terminal app | npm package `habibiahmada`, see [terminal-ssh.md](./terminal-ssh.md) |
 | Blog ops | [blog-runbook.md](./blog-runbook.md) |
 
 ### Deploy notes
 
 - Set all env vars in Vercel project settings (Production + Preview as needed)
-- OAuth redirect URLs must include production and local callbacks
-- After enabling image optimization, confirm Vercel Image Optimization works with Supabase host allowlist
+- New image hosts must be added to `images.remotePatterns` in `next.config.mjs`
+- Cached data refreshes after one day; blog writes refresh it right away
 
 ## Backup / migration
 
