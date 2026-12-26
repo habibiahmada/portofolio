@@ -1,4 +1,5 @@
-import { clamp, ease, INTRO, mix, ringSpot, rnd, span, TURN, type SceneId, type View } from "../timeline";
+import { clamp, ease, INTRO, mix, ringSpot, rnd, shelf, span, TURN, type SceneId, type View } from "../timeline";
+import { drawArt, forgetArt } from "./art";
 import type { Life } from "./faces";
 import { sliceImage, sliceText, tear } from "./tear";
 
@@ -158,6 +159,82 @@ const work: Actor = (section, { go }) => {
   };
 };
 
+/** Paper strips close in from both sides. Then the tools take turns being the open one. */
+const openSource: Actor = (section) => {
+  const strips = all(section, ".strips i"), inner = one(section, ".tools-inner"), list = one(section, ".shelf");
+  const tools = all(section, ".tool").map((el) => ({ el, card: one(el, ".card") })), n = tools.length;
+  let small = false, spine = 0, body = 0;
+  return {
+    measure(view) {
+      small = view.small;
+      ({ spine, body } = shelf(small ? list.clientHeight : list.clientWidth, n, small));
+      if (small) { // no hole under the picture on tall screens
+        body = Math.min(body, list.clientWidth / 1.905 + 210);
+        list.style.height = `${spine * n + body + 2}px`;
+      }
+      list.style.setProperty("--spine", `${spine}px`);
+      list.style.setProperty("--body", `${body}px`);
+    },
+    draw(e, t) {
+      strips.forEach((strip, i) => {
+        const closed = ease(span(e, rnd(i + 3) * 0.35, 0.65 + rnd(i + 3) * 0.2));
+        strip.style.transform = `translate3d(${(1 - closed) * (i % 2 ? 101 : -101)}%,0,0)`;
+      });
+      fade(inner, span(e, 0.8, 1));
+      const at = t * n, up = tools.map((_, i) => (i ? ease(span(at, i - 0.25, i + 0.2)) : 1));
+      tools.forEach(({ el, card }, i) => {
+        const open = up[i] * (1 - (up[i + 1] ?? 0));
+        el.style[small ? "height" : "width"] = `${spine + body * open}px`;
+        fade(card, span(open, 0.35, 0.9));
+        card.style.visibility = open > 0.02 ? "" : "hidden";
+        el.classList.toggle("active", open > 0.5);
+      });
+    },
+    destroy: () => unmark(section, "active"),
+  };
+};
+
+/** The dark closes like a shutter. Then two reels turn against each other: years go up, pictures come down. */
+const story: Actor = (section) => {
+  const jaws = all(section, ".jaws i"), inner = one(section, ".story-inner");
+  const chapters = all(section, ".chapter").map((el) => ({
+    el, year: one(el, ".year"), words: one(el, ".words"), frame: one(el, ".frame"), art: one<SVGSVGElement>(el, ".art"),
+  }));
+  const last = chapters.length - 1;
+  let view: View, yearStep = 0, frameStep = 0;
+  return {
+    measure(next) {
+      view = next;
+      yearStep = chapters[0].year.offsetHeight + 12;
+      frameStep = chapters[0].frame.offsetHeight + 20;
+      chapters.forEach(({ art }) => forgetArt(art));
+    },
+    draw(e, t) {
+      const { W, small } = view;
+      jaws.forEach((jaw, i) => { jaw.style.transform = `translate3d(0,${(i ? 1 : -1) * (1 - ease(span(e, 0, 0.8))) * 101}%,0)`; });
+      fade(inner, span(e, 0.75, 1));
+      const v = t * chapters.length, k = Math.min(last, Math.floor(v));
+      const now = k < last ? k + ease(span(v - k, 0.55, 1)) : last;
+      chapters.forEach(({ el, year, words, frame, art }, i) => {
+        const d = i - now, far = Math.abs(d);
+        const dim = (floor: number) => (far < 1 ? mix(1, floor, far) : floor * (1 - span(far, 1, 1.7)));
+        year.style.transform = small ? move(d * 60, 0) : move(0, d * yearStep);
+        fade(year, small ? 1 - span(far, 0, 0.5) : dim(0.2));
+        frame.style.transform = small ? move(d * W * 0.92, 0) : move(0, -d * frameStep);
+        fade(frame, d > 0 ? 1 - span(d, 0.3, 1) : dim(0.25)); // a blank sheet waiting its turn would look like a broken image
+        words.style.transform = move(0, d * 60);
+        fade(words, 1 - span(far, 0.05, 0.45));
+        el.classList.toggle("on", far < 0.4);
+        drawArt(art, i ? span(v, i - 0.35, i + 0.3) : span(e * 0.6 + v, 0.4, 0.9)); // the pen starts as the picture arrives
+      });
+    },
+    destroy() {
+      unmark(section, "on");
+      chapters.forEach(({ art }) => forgetArt(art));
+    },
+  };
+};
+
 const contact: Actor = (section, { life }) => {
   const pin = one(section, ".pin"), row = one(section, ".contact-row"), net = one<HTMLCanvasElement>(section, ".net");
   const words = one(section, ".huge"), target = sliceText(words, 9);
@@ -176,5 +253,5 @@ const contact: Actor = (section, { life }) => {
 
 /** A scene without an actor would simply stay pinned. */
 export const ACTORS: Partial<Record<SceneId, Actor>> = {
-  hero, teams, work, contact,
+  hero, teams, work, "open-source": openSource, story, contact,
 };

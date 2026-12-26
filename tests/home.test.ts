@@ -6,7 +6,7 @@ import { projects } from "@/lib/projects";
 import type { ProjectRow } from "@/lib/supabase/types";
 import { BOOT_SCRIPT, PLAIN_KEY, shouldMove } from "@/lib/home/motion";
 import { homeStore } from "@/lib/home/store";
-import { buildScenes, focusWindow, progress, ringSpot, sceneVars, yAt } from "@/lib/home/timeline";
+import { buildScenes, focusWindow, progress, ringSpot, sceneVars, shelf, yAt } from "@/lib/home/timeline";
 
 const catalog = projects as unknown as ProjectRow[];
 const featured = FEATURED_PROJECT_IDS.map((id) => catalog.find((p) => p.id === id)!);
@@ -270,5 +270,13 @@ describe("ringSpot", () => {
       const above = Array.from({ length: n }, (_, i) => ringSpot(i, n, views[1], 1).y < 370);
       expect(above).toEqual(Array.from({ length: n }, (_, i) => i < Math.ceil(n / 2)));
     }
+  });
+});
+
+describe("shelf", () => {
+  it("gives the open tool whatever the closed ones leave", () => {
+    expect(shelf(1152, 4, false)).toEqual({ spine: 76, body: 848 });
+    expect(shelf(1152, 3, false)).toEqual({ spine: 76, body: 924 });
+    expect(shelf(500, 4, true)).toEqual({ spine: 48, body: 308 });
   });
 });

@@ -614,6 +614,48 @@ const suites = {
     ];
     await each(jobs, async (job) => { try { await job(); } catch (error) { check("work ran to the end", false, String(error).slice(0, 300)); } });
   },
+
+  async middle() {
+    await each([[DESKTOP, "light"], [PHONE, "dark"], [[1024, 600], "dark"], [[375, 640], "light"]], async ([size, scheme]) => {
+      const page = await openHome({ size, scheme }), at = `middle ${tag(size, scheme)}`;
+      await goTo(page, "open-source", 0.04);
+      for (const i of [2, 0, 3, 1]) {
+        await page.locator(".spine").nth(i).click();
+        await settle(page, 1500);
+        const open = await page.evaluate(() => [...document.querySelectorAll(".tool")].flatMap((el, i) => (el.classList.contains("active") ? [i] : [])));
+        check(`${at} tool ${i + 1} opens alone`, open.join() === String(i), open);
+        const tool = page.locator(".tool").nth(i);
+        for (const button of await tool.locator(".btn:visible").all()) check(`${at} tool ${i + 1} ${(await button.textContent()).slice(0, 12)}`, await reachable(button));
+        const cut = await tool.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return [...el.querySelectorAll(".card p, .card img")].flatMap((n) => { const r = n.getBoundingClientRect(); return r.bottom > box.bottom + 1 || r.right > box.right + 1 || r.height < 12 ? [`${n.className || n.localName} ${Math.round(r.height)}`] : []; });
+        });
+        check(`${at} tool ${i + 1} is not cut off`, !cut.length, cut);
+      }
+      for (let i = 0; i < 5; i++) {
+        await goTo(page, "story", (i + (i === 4 ? 0.6 : 0.42)) / 5);
+        const chapter = await page.locator(".chapter").nth(i).evaluate((el) => {
+          const inside = (n) => { const r = n.getBoundingClientRect(); return r.top >= 64 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && +getComputedStyle(n.closest(".year, .words, .frame")).opacity > 0.95; };
+          const strokes = [...el.querySelectorAll("[pathLength]")];
+          return { year: inside(el.querySelector("b")), title: inside(el.querySelector("h3")), text: inside(el.querySelector(".words p")), frame: inside(el.querySelector("svg")), drawn: strokes.length > 5 && strokes.every((s) => parseFloat(getComputedStyle(s).strokeDashoffset) === 0) };
+        });
+        check(`${at} chapter ${i + 1}`, Object.values(chapter).every(Boolean), chapter);
+      }
+      check(`${at} last chapter's buttons`, await reachable(page.locator("#story .btn").first()) && await reachable(page.locator("#story .btn").last()));
+      check(`${at} no errors`, !page.errors.length, page.errors);
+      await page.done();
+    });
+    const page = await openHome();
+    await page.locator(".rail").getByRole("button", { name: "Pause motion" }).click();
+    await page.mouse.move(5, 300);
+    await goTo(page, "story", 0.55);
+    const down = await page.screenshot();
+    await goTo(page, "press", 0.5);
+    await goTo(page, "story", 0.55);
+    const up = await page.screenshot();
+    check("middle scrolling back gives the same picture", (await difference(page, down, up)) < 0.0005, await difference(page, down, up));
+    await page.done();
+  },
 };
 
 const wanted = process.argv.slice(2);

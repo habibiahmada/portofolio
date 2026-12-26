@@ -124,3 +124,9 @@ export function ringSpot(i: number, n: number, { W, H, C, small }: View, join: n
     y: cy + row * H * (0.24 + (Math.abs(column) < 0.5 ? 0.07 : 0)) * far,
   };
 }
+
+/** Sizes on the open source shelf: a closed tool shows only its spine, the open one gets the rest. */
+export function shelf(length: number, count: number, small: boolean): { spine: number; body: number } {
+  const spine = small ? 48 : 76;
+  return { spine, body: length - spine * count };
+}

@@ -185,7 +185,7 @@ html:has([data-home]) {
   }
   & .year span { color: var(--quiet); font-size: .92rem; }
   & .words { display: grid; gap: 14px; }
-  & .words h3 { font-size: clamp(1.5rem, 2.5vw, 2.2rem); }
+  & .words h3 { font-size: clamp(1.5rem, 2.5vw, 2.1rem); }
   & .words p { max-width: 26rem; }
   & .frame { max-width: 30rem; aspect-ratio: 1.6; padding: 5%; overflow: clip; border-radius: var(--round); background: var(--sheet); }
 
