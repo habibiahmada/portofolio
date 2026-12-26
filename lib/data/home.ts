@@ -2,7 +2,7 @@ import { getCaseStudySlugByProjectId } from "@/lib/data/case-studies";
 import type { OpenSourceProject } from "@/lib/data/open-source";
 import { getProjectTaxonomy } from "@/lib/data/project-taxonomy";
 import { hasPublicProjectUrl } from "@/lib/projects";
-import type { ProjectRow } from "@/lib/supabase/types";
+import type { CompanyRow, ProjectRow } from "@/lib/supabase/types";
 
 /** Short copy for the home page. Every fact here is also on the project, About, or press pages. */
 
@@ -28,6 +28,8 @@ export type HomeTool = {
   site: { url: string; label: string } | null;
   install: string | null;
 };
+
+export type HomeTeam = { id: string; name: string; logo: string };
 
 export type DrawingId =
   | "code" | "tracks" | "classroom" | "clients" | "seat" | "scope" | "slice" | "harden" | "measure";
@@ -100,9 +102,10 @@ const TOOL_COPY: Record<string, { text: string; facts: string; siteLabel?: strin
   },
 };
 
-/** Full names for the short company names stored in Supabase. */
+/** Full names for the short company names stored in Supabase, in the order they are shown. */
 const TEAM_NAMES: Record<string, string> = {
   Neskar: "SMKN 1 Karawang",
+  Webekspres: "Webekspres",
   Sagasitas: "Yayasan Sagasitas Indonesia",
   Smartplus: "Smartplus Indonesia",
   PPLG: "PPLG, software and game development",
@@ -219,3 +222,10 @@ export function homeTools(list: OpenSourceProject[]): HomeTool[] {
 }
 
 export const teamName = (companyName: string) => TEAM_NAMES[companyName] ?? companyName;
+
+/** Known companies in the order above, new ones after them. */
+export function homeTeams(rows: CompanyRow[]): HomeTeam[] {
+  const order = Object.keys(TEAM_NAMES);
+  const place = (row: CompanyRow) => (order.includes(row.name) ? order.indexOf(row.name) : order.length);
+  return [...rows].sort((a, b) => place(a) - place(b)).map((row) => ({ id: row.id, name: teamName(row.name), logo: row.logo }));
+}

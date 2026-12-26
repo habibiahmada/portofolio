@@ -118,7 +118,7 @@ export function Footer() {
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="inline-flex min-h-11 items-center text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-250 sm:min-h-9"
+                  className="inline-flex min-h-11 min-w-11 items-center text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-250"
                 >
                   {link.label}
                 </Link>
@@ -132,7 +132,7 @@ export function Footer() {
           <p className="text-[10px] font-mono font-semibold uppercase tracking-widest text-muted-foreground">
             Social Profiles
           </p>
-          <div className="flex gap-2.5">
+          <div className="flex flex-wrap gap-2.5">
             {SOCIAL_LINKS.map(({ icon: Icon, label, href }) => (
               <a
                 key={label}
@@ -141,7 +141,7 @@ export function Footer() {
                 {...(href.startsWith("http")
                   ? { target: "_blank", rel: "noopener noreferrer" }
                   : {})}
-                className="w-11 h-11 flex items-center justify-center rounded-full border border-black/10 dark:border-white/10 hover:border-brand hover:text-brand text-muted-foreground transition-all duration-300 hover:scale-105"
+                className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full border border-black/10 dark:border-white/10 hover:border-brand hover:text-brand text-muted-foreground transition-all duration-300 hover:scale-105"
               >
                 <Icon size={14} />
               </a>

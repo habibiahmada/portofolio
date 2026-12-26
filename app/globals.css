@@ -533,12 +533,6 @@ html:not([data-theme-vt="active"]) header[role="banner"] {
   .crt-overlay {
     display: none !important;
   }
-
-  #projects,
-  #companies {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 420px;
-  }
 }
 
 /* ─── Blog Article Typography (Task 6.3) ─────────────────────────────── */

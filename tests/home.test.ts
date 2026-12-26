@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { CHAPTERS, PRESS, STEPS, homeProjects, homeTools, teamName } from "@/lib/data/home";
+import { CHAPTERS, PRESS, STEPS, homeProjects, homeTeams, homeTools, teamName } from "@/lib/data/home";
 import { FEATURED_PROJECT_IDS } from "@/lib/data/featured-ids";
 import { OPEN_SOURCE_PROJECTS } from "@/lib/data/open-source";
 import { projects } from "@/lib/projects";
@@ -234,4 +234,11 @@ describe("homeStore", () => {
     expect(homeStore.get()).toMatchObject({ active: false, scene: null, calm: false });
     expect(homeStore.handlers).toBeNull();
   });
+});
+
+it("homeTeams shows full names in a fixed order, new companies last", () => {
+  const rows = ["Acme", "Neskar", "PPLG", "Webekspres"].map((name) => ({ id: name, name, logo: `/${name}.webp` }));
+  expect(homeTeams(rows).map((t) => t.name)).toEqual([
+    "SMKN 1 Karawang", "Webekspres", "PPLG, software and game development", "Acme",
+  ]);
 });
