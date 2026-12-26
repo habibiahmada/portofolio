@@ -92,6 +92,7 @@ async function tabRun(page, wait) {
     const look = () => page.evaluate(() => {
       const el = document.activeElement;
       if (!el || el === document.body || el.localName === "nextjs-portal") return null;
+      el.dataset.tabbed = "";
       const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
       const hit = document.elementFromPoint(x, y);
       const seen = hit && (el.contains(hit) || hit.localName === "nextjs-portal");
@@ -111,7 +112,9 @@ async function tabRun(page, wait) {
     }
     if (!stop.fine) bad.push(stop);
   }
-  return { stops, bad };
+  const missed = await page.evaluate(() => [...document.querySelectorAll("[data-home] :is(a[href], button:enabled)")]
+    .filter((el) => el.offsetParent && !("tabbed" in el.dataset)).map((el) => el.textContent.trim().slice(0, 40)));
+  return { stops, bad, missed };
 }
 
 /** Text whose contrast with the nearest painted background is too low. Text over pictures is checked by eye. */
@@ -279,8 +282,9 @@ const suites = {
       check(`${at} copy buttons`, copyButtons === (!js ? 0 : size[0] <= 520 ? 1 : 3), copyButtons);
       check(`${at} rail`, (await page.locator(".rail:visible").count()) === 0);
       if (js) {
-        const { stops, bad } = await tabRun(page, 25);
+        const { stops, bad, missed } = await tabRun(page, 25);
         check(`${at} every Tab stop is visible`, stops > 35 && !bad.length, { stops, bad });
+        check(`${at} Tab reaches every control`, !missed.length, missed);
       }
       check(`${at} no errors`, !page.errors.length, page.errors);
       await page.done();
@@ -413,6 +417,73 @@ const suites = {
         check("engine phone menu shows the plain page", !(await where(page)).motion);
         await page.done();
       },
+      async "address bar of a small phone"() {
+        const page = await openHome({ size: [375, 553], touch: true });
+        const project = page.locator(".project").nth(3);
+        await project.evaluate((el) => scrollTo({ top: el.getBoundingClientRect().top + scrollY - 80, behavior: "instant" }));
+        await settle(page);
+        const look = async () => ({ ...await where(page), top: await project.evaluate((el) => Math.round(el.getBoundingClientRect().top)) });
+        const before = await look();
+        await page.setViewportSize({ width: 375, height: 628 });
+        await settle(page, 500);
+        const after = await look(); // the hero above may grow with the window, so compare what the reader sees
+        check("engine small phone keeps the plain page when the address bar hides", !before.motion && !after.motion && Math.abs(after.top - before.top) <= 1, [before, after]);
+        await project.getByRole("link", { name: /Read the case study/ }).click();
+        await page.waitForURL("**/projects/**");
+        await page.waitForFunction(() => !document.querySelector("[data-home]"));
+        await settle(page, 900);
+        await page.goBack();
+        await page.waitForFunction(() => document.documentElement.hasAttribute("data-home-ready"));
+        await settle(page, 1200);
+        const back = await where(page);
+        check("engine small phone comes Back to the same place", !back.motion && Math.abs(back.y - after.y) <= 2, [after, back]);
+        await page.setViewportSize({ width: 390, height: 664 });
+        await settle(page, 500);
+        check("engine another width decides again", (await where(page)).motion, await where(page));
+        await page.done();
+      },
+      async "returning to the tab"() {
+        const page = await openHome();
+        await goTo(page, "work", (2.3 + 3 + 0.3) / 8.3);
+        await page.locator(".project").nth(3).locator("a").first().focus();
+        await settle(page);
+        await goTo(page, "process", 0.5);
+        const { y } = await where(page);
+        // Playwright keeps every page focused, so send what a browser sends when the window is left and comes back.
+        await page.evaluate(() => {
+          window.dispatchEvent(new FocusEvent("blur"));
+          document.activeElement.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        });
+        await settle(page);
+        check("engine returning to the tab keeps the place", (await where(page)).y === y, [y, await where(page)]);
+        await page.keyboard.press("Tab");
+        await settle(page);
+        check("engine Tab still follows the focus afterwards", (await where(page)).scene === "work", await where(page));
+        await page.done();
+      },
+      async "printing"() {
+        const page = await openHome();
+        await goTo(page, "press", 0.46);
+        const before = await where(page);
+        await page.evaluate(() => window.addEventListener("beforeprint", () => {
+          window.printed = document.documentElement.hasAttribute("data-home-motion") ? "pinned scenes" : "plain page";
+        }));
+        await page.pdf({ format: "A4" });
+        await settle(page, 500);
+        check("engine prints the plain page", await page.evaluate(() => window.printed) === "plain page", await page.evaluate(() => window.printed));
+        const after = await where(page);
+        check("engine printing changes nothing on screen", after.motion && Math.abs(after.y - before.y) <= 2, [before, after]);
+        await page.done();
+      },
+      async "Tab through everything"() {
+        for (const size of [DESKTOP, PHONE]) {
+          const page = await openHome({ size });
+          const { stops, bad, missed } = await tabRun(page, 60);
+          check(`engine ${size.join("x")} every Tab stop is visible`, stops > 35 && !bad.length, { stops, bad });
+          check(`engine ${size.join("x")} Tab reaches every control`, !missed.length, missed);
+          await page.done();
+        }
+      },
       async "resizing"() {
         const page = await openHome();
         await goTo(page, "story", 0.5);
@@ -486,6 +557,14 @@ const suites = {
         await page.locator(".rail").getByRole("button", { name: "Show as a plain page" }).click();
         await settle(page);
         check("engine blocked storage still allows the plain page", !(await where(page)).motion);
+        await page.locator("header").getByRole("link", { name: "About" }).click();
+        await page.waitForURL("**/about");
+        await page.waitForFunction(() => !document.querySelector("[data-home]"));
+        await settle(page, 900);
+        await page.getByRole("link", { name: "habibiahmada, home" }).click();
+        await page.waitForFunction(() => document.documentElement.hasAttribute("data-home-ready"));
+        await settle(page);
+        check("engine blocked storage remembers the plain page during the visit", !(await where(page)).motion);
         const mine = page.errors.filter((e) => !/theme|next-themes/i.test(e));
         check("engine blocked storage throws nothing", !mine.length, mine);
         await page.done();

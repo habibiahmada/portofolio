@@ -15,15 +15,29 @@ const WRITTEN = [
   "clip-path", "stroke-dashoffset", "width", "height", "--line", "--spine", "--body",
 ];
 
-// Private mode can refuse storage. The choice then lasts for this visit.
+// Private mode can refuse storage. The choice then lasts until the site is loaded again.
+const memory = new Map<string, string | null>();
 function read(storage: "localStorage" | "sessionStorage", key: string) {
-  try { return window[storage].getItem(key); } catch { return null; }
+  try { return memory.get(key) ?? window[storage].getItem(key); } catch { return null; }
 }
 function write(storage: "localStorage" | "sessionStorage", key: string, value: string | null) {
   try {
     if (value === null) window[storage].removeItem(key);
     else window[storage].setItem(key, value);
-  } catch { /* see above */ }
+    memory.delete(key);
+  } catch { memory.set(key, value); }
+}
+
+/**
+ * The window the page was last fitted to. Phones resize the window when the address bar hides or
+ * returns. That alone must not restart the page or swap motion for the plain page, also not after Back.
+ */
+let fitted = { width: 0, height: 0 };
+function refit() {
+  const width = window.innerWidth, height = window.innerHeight;
+  if (width === fitted.width && width <= SMALL_MAX && Math.abs(height - fitted.height) < 130) return false;
+  fitted = { width, height };
+  return true;
 }
 
 type Scene = SceneSpec & { el: HTMLElement; pin: HTMLElement; box: SceneBox; actor?: SceneActor; key: string };
@@ -46,12 +60,13 @@ export function createEngine(root: HTMLElement, specs: SceneSpec[]): { destroy()
   const late = html.hasAttribute("data-home-late") && window.scrollY > 0;
   html.removeAttribute("data-home-late");
 
-  let plain = late || read("localStorage", PLAIN_KEY) === "1", calm = false, motion = false;
+  let plain = late || read("localStorage", PLAIN_KEY) === "1", calm = false, motion = false, printing = false;
   let view: View = { W: 0, H: 0, C: 0, small: false };
   let life: Life | null = null;
   let current: Scene = scenes[0], moment = 0; // where the reader is, so a resize can keep them there
   let pos: number | null = null, frame = 0, lastY = window.scrollY, touched = false;
-  let size = [window.innerWidth, window.innerHeight];
+  let printedFrom: number | null = null;
+  let leftOn: Element | null = null; // what had focus when the reader went to another window
 
   /* ---------- Drawing ---------- */
   const isEntered = (s: Scene, y: number) => y >= s.box.top + s.box.enterPx * 0.6;
@@ -142,7 +157,7 @@ export function createEngine(root: HTMLElement, specs: SceneSpec[]): { destroy()
     html.removeAttribute("data-home-motion");
   }
   const wantsMotion = () =>
-    shouldMove({ width: window.innerWidth, height: window.innerHeight, reduce: reduce.matches, plain });
+    !printing && shouldMove({ ...fitted, reduce: reduce.matches, plain });
   const publish = () => {
     html.toggleAttribute("data-home-calm", calm && motion);
     homeStore.set({ motion, plain, calm, forced: !plain && !motion });
@@ -195,7 +210,11 @@ export function createEngine(root: HTMLElement, specs: SceneSpec[]): { destroy()
     jump(yAt(s.box, s.land));
   }, { signal });
   // Tabbing to something that is not on screen brings its moment on screen.
+  window.addEventListener("blur", () => { leftOn = document.activeElement; }, { signal });
   root.addEventListener("focusin", ({ target }) => {
+    const returning = target === leftOn; // the browser gives focus back; nobody pressed Tab
+    leftOn = null;
+    if (returning) return;
     const s = scenes.find(({ el }) => target instanceof Element && el.contains(target));
     if (!motion || !s || !(target instanceof Element) || target === s.el) return;
     const items = [...s.el.querySelectorAll(".project, .tool, .beat")], index = items.findIndex((el) => el.contains(target));
@@ -213,14 +232,18 @@ export function createEngine(root: HTMLElement, specs: SceneSpec[]): { destroy()
   window.addEventListener("scroll", () => {
     root.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((img) => { img.loading = "eager"; });
   }, { once: true, passive: true, signal });
-  window.addEventListener("resize", () => {
-    const [w, h] = size;
-    // Phones resize the window when the address bar hides. That alone must not restart the page.
-    if (motion && window.innerWidth === w && view.small && Math.abs(window.innerHeight - h) < 130) return;
-    size = [window.innerWidth, window.innerHeight];
-    update();
-  }, { signal });
+  window.addEventListener("resize", () => { if (refit()) update(); }, { signal });
   reduce.addEventListener("change", update, { signal });
+  // On paper only the plain page makes sense: pinned scenes would print as empty sheets.
+  for (const type of ["beforeprint", "afterprint"]) {
+    window.addEventListener(type, () => {
+      const { scrollY } = window, start = type === "beforeprint";
+      if (start) printedFrom = motion ? scrollY : null;
+      printing = start;
+      update();
+      if (!start && motion && printedFrom !== null) jump(printedFrom);
+    }, { signal });
+  }
   const remember = () => write("sessionStorage", Y_KEY, String(Math.round(lastY)));
   window.addEventListener("pagehide", remember, { signal });
   for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
@@ -229,6 +252,7 @@ export function createEngine(root: HTMLElement, specs: SceneSpec[]): { destroy()
 
   /* ---------- Start ---------- */
   scroller.setAnchors(false);
+  refit();
   if (wantsMotion()) start();
   else html.removeAttribute("data-home-motion");
   publish();

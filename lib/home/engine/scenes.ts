@@ -197,8 +197,7 @@ const openSource: Actor = (section) => {
       tools.forEach(({ el, card }, i) => {
         const open = up[i] * (1 - (up[i + 1] ?? 0));
         el.style[small ? "height" : "width"] = `${spine + body * open}px`;
-        fade(card, span(open, 0.35, 0.9));
-        card.style.visibility = open > 0.02 ? "" : "hidden";
+        fade(card, span(open, 0.35, 0.9)); // a closed card is only transparent, so Tab still reaches its links
         el.classList.toggle("active", open > 0.5);
       });
     },
