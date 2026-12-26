@@ -177,16 +177,16 @@ Public `/api/public/*` routes now call these helpers (load-more / client only). 
 
 ## Home redesign, before and after (2026-12-26)
 
-Lighthouse on `/`, mobile preset, production build on a local server, median. Before is `main` at `8b9045e`, after is `703e2be`. Local numbers only compare with each other, not with the production tables above.
+Lighthouse on `/`, mobile preset, production build on a local server, five runs each taking turns, median. Before is `874ae79`, after is `398174c`. Local numbers only compare with each other, not with the production tables above.
 
 | Run | Version | Perf | A11y | FCP | LCP | TBT | CLS | Transfer |
 |-----|---------|------|------|-----|-----|-----|-----|----------|
-| Simulated throttling | before | 100 | 100 | 1.2 s | 1.2 s | 41 ms | 0 | 498 KiB |
-| Simulated throttling | after | 99 | 100 | 1.4 s | 2.2 s | 31 ms | 0 | 430 KiB |
-| Applied throttling | before | 97 | 100 | 1.8 s | 1.8 s | 167 ms | 0 | 499 KiB |
-| Applied throttling | after | 95 | 100 | 1.9 s | 2.1 s | 224 ms | 0 | 430 KiB |
+| Simulated throttling | before | 100 | 100 | 1.2 s | 1.2 s | 31 ms | 0 | 504 KiB |
+| Simulated throttling | after | 98 | 100 | 1.4 s | 2.3 s | 31 ms | 0 | 430 KiB |
+| Applied throttling | before | 97 | 100 | 1.8 s | 1.8 s | 159 ms | 0 | 506 KiB |
+| Applied throttling | after | 94 | 100 | 1.7 s | 2.0 s | 233 ms | 0 | 430 KiB |
 
 - The largest element used to be a paragraph and is now the portrait, so LCP waits for a picture.
 - What helped: a 640 px portrait on phones (74 KiB to 24 KiB), Geist Mono no longer preloaded, the engine starting in its own task, one measurement less when fonts are already there.
 - What did not help: starting the engine only after the portrait was painted, and `decoding="sync"`. Both were measured and removed.
-- Without the network and the colour ghosts the simulated score was 98, so removing effects does not raise it.
+- With the network and the colour ghosts both removed, the scores stay 98 and 94, so removing effects does not raise them.
