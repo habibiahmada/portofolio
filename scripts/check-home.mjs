@@ -66,7 +66,7 @@ const suites = {
     await each([DESKTOP, [768, 1024], PHONE].flatMap((size) => SCHEMES.map((scheme) => [size, scheme])), async ([size, scheme]) => {
       const page = await open("/about", { size, scheme });
       const at = `navbar ${tag(size, scheme)}`;
-      await settle(page, 800);
+      await page.waitForFunction(() => getComputedStyle(document.querySelector(".theme-cell")).visibility === "visible");
       const bar = await page.evaluate(() => {
         const header = document.querySelector('header[role="banner"]'), css = getComputedStyle(header);
         return { height: header.getBoundingClientRect().height, line: css.borderBottomWidth, colour: css.borderBottomColor };
