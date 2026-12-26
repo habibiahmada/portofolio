@@ -56,7 +56,7 @@ export const OPEN_SOURCE_PROJECTS: OpenSourceProject[] = [
     name: "habibiahmada",
     kind: "CLI portfolio",
     description:
-      "This portfolio as a terminal app. A Go TUI built with Bubble Tea, shipped as one binary per platform through npx and served over SSH.",
+      "This portfolio as a terminal app. A Go TUI built with Bubble Tea, shipped as one binary per platform and started with npx.",
     facts: ["Go + Bubble Tea", "5 platform builds", "Live portfolio sync"],
     language: "Go",
     license: "MIT",

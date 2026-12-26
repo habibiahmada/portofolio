@@ -1,8 +1,8 @@
 # Blog system — architecture & decisions
 
-Steering doc for the portfolio blog. **Read this before implementing.** Task checklist: [blog-tasks.md](./blog-tasks.md).
+Steering doc for the portfolio blog. Task checklist: [blog-tasks.md](./blog-tasks.md).
 
-**Status:** design only (no feature code yet). Phase **0 complete**.  
+**Status:** live at [/blog](https://www.habibiahmada.dev/blog). This page records the design; the admin panel, reactions, and comments it mentions were removed later.  
 **Principles:** minimal resources, complete architecture, YAGNI per phase.  
 **Host stack:** Next.js (Vercel) + Supabase Postgres (+ Auth). **No private VPS.**
 

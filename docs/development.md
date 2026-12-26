@@ -2,46 +2,73 @@
 
 ## Prerequisites
 
-- Node 22+ (or Bun 1.3+)
-- Bun recommended (`bun.lock` present)
-- Supabase project + filled `.env.local`
-- Optional: Python 3.10+ and `uv` for Graphify CLI
+- Bun 1.3 or newer (CI uses 1.4.2)
+- A Supabase project and a filled `.env.local`
+- Optional: a Chromium for the browser checks, `uv` for the Graphify CLI
 
 ## Setup
 
 ```bash
 bun install
-cp .env.example .env.local
-# fill Supabase + ADMIN_ALLOWED_EMAILS
-
-bun run dev
-# http://localhost:3000
+cp .env.example .env.local   # fill in the Supabase values
+bun run dev                  # http://localhost:3000
 ```
 
 ## Scripts
 
 | Command | Purpose |
 |---------|---------|
-| `bun run dev` | Next dev + Turbopack |
-| `bun run build` | Production build |
-| `bun run start` | Serve production build |
-| `bun run lint` | ESLint |
+| `bun run dev` | Development server (Turbopack) |
+| `bun run build` | Production build, including the type check |
+| `bun run start` | Serve the production build |
+| `bun run seed:projects` | Write projects to Supabase |
+| `bun run seed:project-images` | Upload project images |
+| `bun run seed:certificates` | Write certificates to Supabase |
 
-Admin helper: `scripts/create-admin.ts` (needs service role / Postgres as documented in script).
+The seed scripts write to the database in `.env.local`. Check which project it points to first.
 
 ## Tests
 
-`tests/api.test.ts` — API-oriented tests. Use mock paths (`SUPABASE_MOCK_ENABLED` / `TEST_BYPASS_KEY`) as implemented in `lib/supabase/server.ts` so CI does not hang on dummy URLs.
+| Command | Covers |
+|---------|--------|
+| `bun test` | API routes, blog agent, home data, work page |
+| `bunx tsc --noEmit` | Types |
+| `node scripts/check-home.mjs [suite]` | The home page and navbar in a real browser |
+
+Tests use the in-memory Supabase mock (`SUPABASE_MOCK_ENABLED=true`, see `lib/supabase/server.ts`), so they never touch the real database. CI runs `tests/api.test.ts` and `tests/home.test.ts`.
+
+Run the browser checks against a production build:
+
+```bash
+bun run build
+bun run start
+```
+
+```bash
+CHROMIUM_PATH=/path/to/chrome BASE_URL=http://localhost:3000 node scripts/check-home.mjs engine
+```
+
+## Changing portfolio content
+
+| Content | Where |
+|---------|-------|
+| Projects and certificates | Supabase, through the seed scripts |
+| Project grouping, case studies | `lib/data/project-taxonomy.ts`, `case-studies.ts`, `project-briefs.ts` |
+| Open source list | `lib/data/open-source.ts` |
+| Home page text | `lib/data/home.ts` |
+| Experience, services, tech stack | `components/sections/` |
+
+After a change, update the terminal app too: [terminal-ssh.md](./terminal-ssh.md#keeping-both-in-sync).
 
 ## Code conventions
 
-- TypeScript strictness: follow existing patterns; `next.config.mjs` currently has `typescript.ignoreBuildErrors: true` — prefer fixing types over expanding ignore.
+- TypeScript strictness: follow existing patterns. The build fails on type errors.
 - Prefer Server Components by default; add `"use client"` only when needed.
 - Shared classnames: `cn()` from `lib/utils.ts`.
 - API responses: `ok` / `fail` / `serverError` helpers.
 
 ## Design notes
 
-Existing visual language (dark/light CRT accents, glitch headings, red/blue accents) should be preserved when changing code. Performance work should not flatten the brand unless asked.
+Keep the existing look (glitch portrait, red and blue accents, dark and light themes) when changing code. Performance work should not flatten the brand unless asked.
 
-Frontend design hard-rules for *new* marketing surfaces live in user Cursor rules; this repo already has an established look — match it.
+Light surfaces use neutral white, not cream. Controls use icons or buttons, not underlined text.
