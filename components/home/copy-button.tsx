@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ControlIcon } from "@/components/ui/control-icon";
+
+type Props = { text: string; className: string; children: string; /** Show an icon and keep the words for screen readers. */ icon?: boolean };
 
 /** Copies text. Hidden until JavaScript runs, because without it the button could do nothing. */
-export function CopyButton({ text, className, children }: { text: string; className: string; children: string }) {
+export function CopyButton({ text, className, children, icon = false }: Props) {
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState("");
   const button = useRef<HTMLButtonElement>(null);
@@ -31,7 +34,8 @@ export function CopyButton({ text, className, children }: { text: string; classN
   return (
     <>
       <button ref={button} type="button" hidden={!ready} data-copy="" className={className} onClick={copy}>
-        {message || children}
+        {icon && <ControlIcon name={!message ? "copy" : message === "Copied" ? "check" : "cross"} />}
+        <span className={icon ? "sr-only" : undefined}>{message || children}</span>
       </button>
       <span role="status" className="sr-only">{message}</span>
     </>

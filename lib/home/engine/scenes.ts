@@ -1,5 +1,5 @@
 import {
-  clamp, ease, INTRO, mix, ringSpot, rnd, shelf, span, TURN, type SceneId, type View,
+  clamp, ease, INTRO, mix, ringSpot, rnd, span, TURN, type SceneId, type View,
 } from "../timeline";
 import { drawArt, forgetArt } from "./art";
 import type { Life } from "./faces";
@@ -171,21 +171,21 @@ const work: Actor = (section, { go }) => {
   };
 };
 
-/** Paper strips close in from both sides. Then the tools take turns being the open one. */
+/** Paper strips close in from both sides. Then each folder slides up from below and covers the one before it. */
 const openSource: Actor = (section) => {
-  const strips = all(section, ".strips i"), inner = one(section, ".tools-inner"), list = one(section, ".shelf");
-  const tools = all(section, ".tool").map((el) => ({ el, card: one(el, ".card") })), n = tools.length;
-  let small = false, spine = 0, body = 0;
+  const strips = all(section, ".strips i"), inner = one(section, ".tools-inner"), list = one(section, ".folders");
+  const tools = all(section, ".tool").map((el) => ({
+    el, card: one(el, ".card"), picture: one(el, "img"), words: [one(el, ".card-text"), one(el, ".links")],
+  }));
+  const n = tools.length;
+  let drop = 0;
   return {
-    measure(view) {
-      small = view.small;
-      ({ spine, body } = shelf(small ? list.clientHeight : list.clientWidth, n, small));
-      if (small) { // no hole under the picture on tall screens
-        body = Math.min(body, list.clientWidth / 1.905 + 210);
-        list.style.height = `${spine * n + body + 2}px`;
-      }
-      list.style.setProperty("--spine", `${spine}px`);
-      list.style.setProperty("--body", `${body}px`);
+    measure({ small }) {
+      const height = list.clientHeight, tab = height - tools[0].card.offsetHeight;
+      const picture = tools[0].picture.offsetWidth / 1.905; // the previews are 1200 by 630
+      const used = Math.min(height, tab + (small ? picture + 300 : Math.max(picture, 330)));
+      list.style.height = `${used}px`;
+      drop = small ? 0 : (height - used) / 2; // a tall screen shares its spare room above and below
     },
     draw(e, t) {
       strips.forEach((strip, i) => {
@@ -193,12 +193,18 @@ const openSource: Actor = (section) => {
         strip.style.transform = `translate3d(${(1 - closed) * (i % 2 ? 101 : -101)}%,0,0)`;
       });
       fade(inner, span(e, 0.8, 1));
-      const at = t * n, up = tools.map((_, i) => (i ? ease(span(at, i - 0.25, i + 0.2)) : 1));
-      tools.forEach(({ el, card }, i) => {
-        const open = up[i] * (1 - (up[i + 1] ?? 0));
-        el.style[small ? "height" : "width"] = `${spine + body * open}px`;
-        fade(card, span(open, 0.35, 0.9)); // a closed card is only transparent, so Tab still reaches its links
-        el.classList.toggle("active", open > 0.5);
+      inner.style.transform = move(0, drop);
+      const at = t * n, up = tools.map((_, i) => (i ? ease(span(at, i - 0.4, i + 0.2)) : 1));
+      tools.forEach(({ el, card, picture, words }, i) => {
+        const pushed = up[i + 1] ?? 0, late = ease(span(up[i], 0.45, 1));
+        card.style.transform = `translate3d(0,${(1 - up[i]) * 101}%,0) scale(${1 - pushed * 0.06})`;
+        picture.style.transform = `scale(${mix(1.25, 1, up[i])})`; // the picture settles as the folder lands
+        fade(picture, 1 - pushed * 0.65); // the covered folder goes dark behind the new one
+        words.forEach((el, k) => {
+          el.style.transform = move((1 - late) * (60 + k * 50), 0);
+          fade(el, 1 - pushed * 0.65);
+        });
+        el.classList.toggle("active", up[i] > 0.5 && pushed <= 0.5);
       });
     },
     destroy: () => unmark(section, "active"),
@@ -331,7 +337,7 @@ const process: Actor = (section) => {
 };
 
 const contact: Actor = (section, { life }) => {
-  const pin = one(section, ".pin"), row = one(section, ".contact-row"), net = one<HTMLCanvasElement>(section, ".net");
+  const pin = one(section, ".pin"), lead = one(section, ".contact-lead"), rows = all(section, ".reach li"), net = one<HTMLCanvasElement>(section, ".net");
   const words = one(section, ".huge"), target = sliceText(words, 9);
   const face = life.add({ target, net, words, reach: 1 });
   return {
@@ -340,7 +346,12 @@ const contact: Actor = (section, { life }) => {
       pin.style.backgroundColor = `color-mix(in srgb, var(--page) ${span(e, 0, 0.8) * 100}%, transparent)`;
       face.set(1 - ease(span(e * 0.4 + t * 0.6, 0.2, 0.85)), span(e, 0.4, 0.9));
       fade(net, span(e, 0.5, 1));
-      fade(row, span(t, 0.45, 0.8));
+      fade(lead, span(t, 0.4, 0.7));
+      rows.forEach((row, i) => { // the rows slide in from both sides, like the slices of the title
+        const v = ease(span(t, 0.4 + i * 0.12, 0.7 + i * 0.12));
+        fade(row, v);
+        row.style.transform = move((1 - v) * (i % 2 ? 120 : -120), 0);
+      });
     },
     destroy: () => target.destroy(),
   };

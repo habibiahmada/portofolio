@@ -34,7 +34,7 @@ const JOLT_MS = 320, JOLT_EVERY = 5000, BIRTH_MS = 1100;
 
 type Point = { x: number; y: number };
 type Dot = Point & { vx: number; vy: number; hot: boolean };
-type Living = FaceOptions & { ctx: CanvasRenderingContext2D | null; base: number; seen: number; row: number };
+type Living = FaceOptions & { ctx: CanvasRenderingContext2D | null; base: number; seen: number; row: number; over: boolean };
 
 export function createLife(): Life {
   const root = document.documentElement, listening = new AbortController(), { signal } = listening;
@@ -53,7 +53,7 @@ export function createLife(): Life {
   function paint(face: Living, now: number) {
     const { el, slices } = face.target;
     const birth = face.portrait && !calm && born !== null ? (1 - ease(span(now - born, 0, BIRTH_MS))) * 0.55 : 0;
-    const amount = Math.max(face.base, birth), jolt = !calm && now < joltEnd, push = calm ? 0 : mouse.push;
+    const amount = Math.max(face.base, birth), jolt = !calm && now < joltEnd, push = calm || !face.over ? 0 : mouse.push;
     const torn = slices.length > 0 && (amount > 0.004 || jolt || push > 0.01);
     el.classList.toggle("torn", torn);
     if (face.portrait) el.style.translate = calm ? "" : `${mouse.lean * -14}px -47%`;
@@ -81,8 +81,17 @@ export function createLife(): Life {
     const { W, H } = view;
     dots.forEach((dot) => { dot.x = (dot.x + dot.vx + W) % W; dot.y = (dot.y + dot.vy + H) % H; });
   }
-  function drawNet({ ctx }: Living) {
+  /** Where the pointer is on this network, or null while it is over the menu, the footer or another scene. */
+  function pointerOn({ net, over }: Living): Point | null {
+    if (!over || mouse.x < 0) return null;
+    const box = net.getBoundingClientRect(); // the last scene scrolls away while the pointer rests
+    const x = mouse.x - box.left, y = mouse.y - box.top;
+    return x >= 0 && y >= 0 && x <= box.width && y <= box.height ? { x, y } : null;
+  }
+  function drawNet(face: Living) {
+    const { ctx } = face;
     if (!ctx) return;
+    const pointer = pointerOn(face);
     ctx.clearRect(0, 0, view.W, view.H);
     const reach = view.small ? 100 : 160, near = 230;
     dots.forEach((a, i) => {
@@ -90,8 +99,8 @@ export function createLife(): Life {
         const d = Math.hypot(a.x - b.x, a.y - b.y);
         if (d < reach) link(ctx, a, b, (1 - d / reach) * 0.3, tint.red);
       }
-      const m = mouse.x < 0 ? near : Math.hypot(a.x - mouse.x, a.y - mouse.y);
-      if (m < near) link(ctx, a, mouse, (1 - m / near) * 0.7, tint.blue);
+      const m = pointer ? Math.hypot(a.x - pointer.x, a.y - pointer.y) : near;
+      if (pointer && m < near) link(ctx, a, pointer, (1 - m / near) * 0.7, tint.blue);
       ctx.fillStyle = `rgb(${a.hot ? tint.red : tint.blue} / .8)`;
       ctx.fillRect(a.x - 1.5, a.y - 1.5, 3, 3);
     });
@@ -131,6 +140,7 @@ export function createLife(): Life {
     mouse.x = e.clientX;
     mouse.y = e.clientY;
     faces.forEach((face) => {
+      face.over = face.net.closest("section")!.contains(e.target as Node);
       if (face.seen <= 0.02) return;
       const box = face.target.el.getBoundingClientRect();
       face.row = (e.clientY - box.top) / box.height;
@@ -144,7 +154,7 @@ export function createLife(): Life {
 
   return {
     add(options) {
-      const face: Living = { ...options, ctx: options.net.getContext("2d"), base: 0, seen: 0, row: 0.5 };
+      const face: Living = { ...options, ctx: options.net.getContext("2d"), base: 0, seen: 0, row: 0.5, over: false };
       faces.push(face);
       return {
         set(base, seen) {

@@ -65,9 +65,9 @@ const tooSmall = (page, selector) => page.evaluate((s) => [...document.querySele
 
 const SCENES = ["hero", "teams", "work", "open-source", "story", "press", "certified", "process", "contact"];
 const HEADINGS = [
-  "Building software that solves real problems.", "Teams and schools I have built with", "Featured projects",
+  "Building software that solves real problems.", "Where I have learned and worked", "Featured projects",
   "Built in public, free to fork", "How I got here", "Dicoding told my story", "Intel picked Agrify for Indonesia",
-  "AWS Certified AI Practitioner", "How I work, from brief to launch", "Let's talk",
+  "AWS Certified AI Practitioner", "How I work, from brief to launch", "Got something to build?",
 ];
 const LINKS = [
   "#work", "mailto:contact@habibiahmada.dev", "#contact", "/projects", "/about", "/data/cv/cv-habibi.pdf",
@@ -202,7 +202,7 @@ const difference = async (page, a, b) => page.evaluate(async ([a, b]) => {
 const LANDINGS = { hero: 0, teams: 0.3, work: (2.3 * 0.58) / 8.3, "open-source": 0.04, story: 0.07, press: 0.45, certified: 0.95, process: 0.1, contact: 1 };
 const MAIN_BUTTON = {
   hero: ".actions .btn", work: ".jump button", "open-source": ".tool:first-child .btn", press: ".beat .btn",
-  certified: ".btn", contact: ".actions .btn",
+  certified: ".btn", contact: ".reach a",
 };
 
 const suites = {
@@ -221,21 +221,29 @@ const suites = {
       const cells = await page.evaluate(() => [...document.querySelectorAll('header[role="banner"] nav > :is(a, button)')]
         .filter((el) => el.offsetWidth).map((el) => [el.textContent.trim() || el.getAttribute("aria-label"), el.getAttribute("href")]));
       const themeName = scheme === "dark" ? "Switch to light mode" : "Switch to dark mode";
-      const wide = size[0] > 820, themeInBar = size[0] > 520;
+      const wide = size[0] > 820;
       check(`${at} cells`, JSON.stringify(cells) === JSON.stringify([
         ...(wide ? [["Work", "/projects"], ["About", "/about"], ["Services", "/services"], ["Blog", "/blog"]] : []),
-        ...(themeInBar ? [[themeName, null]] : []),
-        ...(wide ? [] : [["Menu", null]]),
+        [themeName, null],
         ["Contact", "/#contact"],
+        ...(wide ? [] : [["Menu", null]]),
       ]), cells);
       if (wide) {
         check(`${at} marks the current page`, await page.locator('header nav > a[aria-current="page"]').textContent() === "About");
       } else {
+        const words = await page.evaluate(() => [...document.querySelectorAll('header[role="banner"] nav > :is(a, button)')]
+          .filter((el) => el.offsetWidth && [...el.querySelectorAll("span")].some((n) => n.textContent.trim() && n.offsetWidth > 2)).map((el) => el.textContent));
+        check(`${at} uses icons, not words`, !words.length, words);
         await page.getByRole("button", { name: "Menu", exact: true }).click();
+        await settle(page, 600);
+        const sheet = await page.evaluate(() => {
+          const el = document.querySelector("#site-menu"), r = el.getBoundingClientRect();
+          return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom, radius: getComputedStyle(el).borderRadius, scrolls: el.scrollHeight > el.clientHeight };
+        });
+        check(`${at} menu fills the screen with square corners`, [sheet.left, sheet.right, sheet.bottom].every((n) => Math.abs(n) < 1) && sheet.radius === "0px" && !sheet.scrolls, sheet);
         const links = await page.locator("#site-menu a:visible").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
         check(`${at} menu lists pages`, links.join() === "/,/projects,/about,/services,/blog", links);
         check(`${at} menu targets`, !(await tooSmall(page, "#site-menu :is(a, button)")).length, await tooSmall(page, "#site-menu :is(a, button)"));
-        check(`${at} theme row`, await page.locator("#site-menu").getByRole("button", { name: themeName }).isVisible() === !themeInBar);
         await page.keyboard.press("Escape");
         check(`${at} Escape closes the menu`, !(await page.locator("#site-menu").isVisible()));
       }
@@ -243,7 +251,6 @@ const suites = {
 
       await page.evaluate(() => window.scrollTo({ top: 500, behavior: "instant" }));
       await settle(page);
-      if (!themeInBar) await page.getByRole("button", { name: "Menu", exact: true }).click();
       await page.getByRole("button", { name: themeName }).click();
       await settle(page, 900);
       const after = await page.evaluate(() => [document.documentElement.classList.contains("dark"), scrollY]);
@@ -302,6 +309,48 @@ const suites = {
     await page.done();
   },
 
+  async footer() {
+    await each([DESKTOP, [768, 1024], PHONE, [360, 640]].flatMap((size) => SCHEMES.map((scheme) => [size, scheme])), async ([size, scheme]) => {
+      const page = await open("/about", { size, scheme }), at = `footer ${tag(size, scheme)}`;
+      const bands = () => page.evaluate(() => [...document.querySelectorAll(".foot-name .band")].map((el) => Math.round(new DOMMatrix(getComputedStyle(el).transform).e + (parseFloat(getComputedStyle(el).translate) || 0))));
+      await page.evaluate(() => { const f = document.querySelector("footer"); scrollTo({ top: f.getBoundingClientRect().top + scrollY - innerHeight * 0.75, behavior: "instant" }); });
+      await settle(page);
+      const torn = await bands();
+      check(`${at} the name arrives in slices`, torn.length > 5 && torn.some((x) => Math.abs(x) > 8), torn);
+      await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+      await settle(page, 700);
+      const whole = await bands();
+      check(`${at} the name closes at the end`, whole.length > 5 && whole.every((x) => x === 0), whole);
+      const name = await page.evaluate(() => {
+        const text = document.createRange();
+        text.selectNodeContents(document.querySelector(".foot-name .band"));
+        const all = [...text.getClientRects()], left = Math.min(...all.map((r) => r.left)), right = Math.max(...all.map((r) => r.right));
+        return { left, right: document.documentElement.clientWidth - right, share: (right - left) / document.documentElement.clientWidth };
+      });
+      check(`${at} the name is big and centred`, name.left >= 0 && name.right >= 0 && Math.abs(name.left - name.right) < 12 && name.share > 0.7, name);
+      check(`${at} targets`, !(await tooSmall(page, "footer a, .reach :is(a, button)")).length, await tooSmall(page, "footer a, .reach :is(a, button)"));
+      const lines = await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector(".reach .value")); return r.getClientRects().length; });
+      check(`${at} the address stays on one line`, lines === 1, lines);
+      const small = await page.evaluate(() => [...document.querySelectorAll("footer *")].filter((el) => el.offsetWidth > 2 && [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(el).fontSize) < 15).map((el) => el.textContent.slice(0, 30)));
+      check(`${at} no tiny text`, !small.length, small);
+      check(`${at} no overflow`, (await overflow(page)) <= 0, await overflow(page));
+      if (size === DESKTOP) {
+        const box = await page.locator(".foot-name").boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await settle(page, 300);
+        const under = await bands();
+        check(`${at} the name tears under the pointer`, under.some((x) => Math.abs(x) > 8) && under.some((x) => x === 0), under);
+      }
+      check(`${at} no errors`, !page.errors.length, page.errors);
+      await page.done();
+    });
+    const page = await open("/about", { reduce: true });
+    await page.evaluate(() => { const f = document.querySelector("footer"); scrollTo({ top: f.getBoundingClientRect().top + scrollY - innerHeight * 0.75, behavior: "instant" }); });
+    const still = await page.evaluate(() => [...document.querySelectorAll(".foot-name .band")].every((el) => !el.getAnimations().length));
+    check("footer reduced motion keeps the name whole", still);
+    await page.done();
+  },
+
   async engine() {
     await each([DESKTOP, [1024, 600], [768, 1024], PHONE].map((size, i) => [size, SCHEMES[i % 2]]), async ([size, scheme]) => {
       const page = await openHome({
@@ -322,7 +371,7 @@ const suites = {
         const title = page.locator(`#${id} :is(h1, h2)`).first();
         const seen = await title.evaluate((el) => {
           const text = document.createRange(); // the words, not their box
-          text.selectNodeContents(el.querySelector("span") ?? el); // "Let's talk" also holds its torn copies
+          text.selectNodeContents(el.querySelector("span") ?? el); // the last title also holds its torn copies
           const r = text.getBoundingClientRect();
           let opacity = 1;
           for (let n = el; n; n = n.parentElement) opacity *= +getComputedStyle(n).opacity;
@@ -364,7 +413,7 @@ const suites = {
         await settle(page, 1000);
         const d = await shot();
         check("engine pause stops everything", c.equals(d), await difference(page, c, d));
-        const running = await page.evaluate(() => document.getAnimations().filter((x) => x.playState === "running" && !(x.timeline && x.timeline.constructor.name === "ScrollTimeline")).map((x) => x.animationName));
+        const running = await page.evaluate(() => document.getAnimations().filter((x) => x.playState === "running" && !(/^(Scroll|View)Timeline$/.test(x.timeline?.constructor.name))).map((x) => x.animationName));
         check("engine pause stops the site's own effects", !running.length, running);
         await page.reload({ timeout: 20000 });
         await page.waitForFunction(() => document.documentElement.hasAttribute("data-home-ready"));
@@ -515,7 +564,7 @@ const suites = {
         await page.locator("header").getByRole("link", { name: "Contact" }).click();
         await page.waitForFunction(() => document.documentElement.hasAttribute("data-home-ready"));
         await settle(page, 1200);
-        check("engine Contact on another page opens the last scene", (await where(page)).scene === "contact" && await reachable(page.locator("#contact .btn").first()), await where(page));
+        check("engine Contact on another page opens the last scene", (await where(page)).scene === "contact" && await reachable(page.locator("#contact .reach a").first()), await where(page));
         check("engine no errors after a client-side visit", !page.errors.length, page.errors);
         await page.locator("header").getByRole("link", { name: "Work" }).click();
         await settle(page, 600);
@@ -540,6 +589,25 @@ const suites = {
         const after = await colours();
         check("engine paused network follows the theme", before.includes("bright") && after.includes("deep") && !after.includes("bright"), [before, after]);
         check("engine theme keeps the place", (await where(page)).y === y);
+        await page.done();
+      },
+      async "network follows the pointer only inside the last scene"() {
+        const page = await openHome();
+        await goTo(page, "contact", 1);
+        // Dots drift, lines to the pointer are the only long blue strokes.
+        const blue = () => page.evaluate(() => {
+          const c = document.querySelector("#contact .net"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+          let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 12 && d[i + 2] > d[i] + 60) n++;
+          return n;
+        });
+        const at = async (x, y) => { await page.mouse.move(x - 5, y); await page.mouse.move(x, y); await settle(page, 400); return blue(); };
+        const inside = await at(720, 600), bar = await at(600, 30);
+        await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+        await settle(page, 500);
+        const footer = await at(720, 840);
+        check("engine network reaches for the pointer inside", inside > bar * 1.5, { inside, bar, footer });
+        check("engine network ignores the pointer over the footer", footer < bar * 1.25, { inside, bar, footer });
         await page.done();
       },
       async "blocked scripts"() {
@@ -702,14 +770,27 @@ const suites = {
       const page = await openHome({ size, scheme }), at = `middle ${tag(size, scheme)}`;
       await goTo(page, "open-source", 0.04);
       for (const i of [2, 0, 3, 1]) {
-        await page.locator(".spine").nth(i).click();
+        await page.locator(".tab").nth(i).click();
         await settle(page, 1500);
         const open = await page.evaluate(() => [...document.querySelectorAll(".tool")].flatMap((el, i) => (el.classList.contains("active") ? [i] : [])));
         check(`${at} tool ${i + 1} opens alone`, open.join() === String(i), open);
         const tool = page.locator(".tool").nth(i);
+        const tabs = await page.evaluate(() => [...document.querySelectorAll(".tool .tab")].map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: Math.round(r.y), right: r.right, cut: el.scrollWidth > el.clientWidth + 1, hit: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }; }));
+        check(`${at} folder ${i + 1}: the tabs sit side by side in one row without a gap`, tabs.every((t, k) => t.hit && !t.cut && (!k || (t.y === tabs[0].y && Math.abs(t.x - tabs[k - 1].right) <= 1.5))), tabs);
+        const shown = await tool.evaluate((el) => {
+          const card = el.querySelector(".card"), box = card.getBoundingClientRect(), img = card.querySelector("img").getBoundingClientRect(), others = new Set();
+          for (let x = 0.05; x < 1; x += 0.1) for (let y = 0.05; y < 1; y += 0.1) if (!card.contains(document.elementFromPoint(box.x + box.width * x, box.y + box.height * y))) others.add(`${x.toFixed(2)} ${y.toFixed(2)}`);
+          const lines = [...document.querySelectorAll(".tool .tab")].filter((t) => { const r = document.createRange(); r.selectNodeContents(t); return new Set([...r.getClientRects()].map((q) => Math.round(q.y))).size > t.textContent.split("-").length; });
+          const gap = el.querySelector(".links .btn").getBoundingClientRect().top - el.querySelector(".facts").getBoundingClientRect().bottom;
+          return { broken: lines.map((t) => t.textContent), gap, wide: box.width / el.parentElement.clientWidth, picture: img.width / box.width, others: [...others] };
+        });
+        check(`${at} folder ${i + 1} covers the others completely`, shown.wide > 0.99 && !shown.others.length, shown);
+        check(`${at} folder ${i + 1}: no tab name breaks inside a word`, !shown.broken.length, shown.broken);
+        check(`${at} folder ${i + 1}: air between text and buttons`, shown.gap >= 8, shown.gap);
+        check(`${at} folder ${i + 1} is mostly picture`, shown.picture > (size[0] > 820 ? 0.6 : 0.95), shown.picture);
         for (const button of await tool.locator(".btn:visible").all()) check(`${at} tool ${i + 1} ${(await button.textContent()).slice(0, 12)}`, await reachable(button));
         const cut = await tool.evaluate((el) => {
-          const box = el.getBoundingClientRect();
+          const box = el.querySelector(".card").getBoundingClientRect();
           return [...el.querySelectorAll(".card p, .card img")].flatMap((n) => { const r = n.getBoundingClientRect(); return r.bottom > box.bottom + 1 || r.right > box.right + 1 || r.height < 12 ? [`${n.className || n.localName} ${Math.round(r.height)}`] : []; });
         });
         check(`${at} tool ${i + 1} is not cut off`, !cut.length, cut);
@@ -740,6 +821,15 @@ const suites = {
   },
 
   async end() {
+    await each([[360, 640], [360, 600], PHONE, [768, 1024], [1024, 600], DESKTOP], async (size) => {
+      const page = await openHome({ size, scheme: size[0] % 100 ? "light" : "dark" });
+      await goTo(page, "contact", 1);
+      const hits = [];
+      for (const row of await page.locator("#contact .reach :is(a, button)").all()) hits.push(await reachable(row));
+      const top = await page.evaluate(() => document.querySelector("#contact h2").getBoundingClientRect().top);
+      check(`end ${size.join("x")} every way to get in touch fits`, hits.length === 4 && hits.every(Boolean) && top >= 64, { hits, top });
+      await page.done();
+    });
     await each([[DESKTOP, "light"], [PHONE, "dark"], [[1024, 600], "dark"], [[375, 640], "light"]], async ([size, scheme]) => {
       const page = await openHome({ size, scheme }), at = `end ${tag(size, scheme)}`;
       for (const [i, t] of [[0, 0.46], [1, 0.92]]) {
