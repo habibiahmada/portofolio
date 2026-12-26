@@ -6,7 +6,7 @@ import { projects } from "@/lib/projects";
 import type { ProjectRow } from "@/lib/supabase/types";
 import { BOOT_SCRIPT, PLAIN_KEY, shouldMove } from "@/lib/home/motion";
 import { homeStore } from "@/lib/home/store";
-import { buildScenes, focusWindow, progress, sceneVars, yAt } from "@/lib/home/timeline";
+import { buildScenes, focusWindow, progress, ringSpot, sceneVars, yAt } from "@/lib/home/timeline";
 
 const catalog = projects as unknown as ProjectRow[];
 const featured = FEATURED_PROJECT_IDS.map((id) => catalog.find((p) => p.id === id)!);
@@ -243,4 +243,32 @@ it("homeTeams shows full names in a fixed order, new companies last", () => {
   expect(homeTeams(rows).map((t) => t.name)).toEqual([
     "SMKN 1 Karawang", "Webekspres", "PPLG, software and game development", "Acme",
   ]);
+});
+
+describe("ringSpot", () => {
+  const views = [
+    { W: 1440, H: 900, C: 1152, small: false },
+    { W: 375, H: 740, C: 375, small: true },
+  ];
+
+  it("keeps every fragment on screen and off the title, for one to nine projects", () => {
+    for (const view of views) {
+      for (let n = 1; n <= 9; n++) {
+        for (let i = 0; i < n; i++) {
+          const { x, y } = ringSpot(i, n, view, 1);
+          const label = `${view.W} wide, ${i + 1} of ${n}: ${Math.round(x)},${Math.round(y)}`;
+          expect(x > 0 && x < view.W && y > 0 && y < view.H, label).toBe(true);
+          const onTitle = Math.abs(x - view.W / 2) < view.C * 0.2 && Math.abs(y - view.H / 2) < view.H * 0.1;
+          expect(onTitle, label).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("splits a phone's fragments into a row above the title and one below", () => {
+    for (let n = 1; n <= 9; n++) {
+      const above = Array.from({ length: n }, (_, i) => ringSpot(i, n, views[1], 1).y < 370);
+      expect(above).toEqual(Array.from({ length: n }, (_, i) => i < Math.ceil(n / 2)));
+    }
+  });
 });

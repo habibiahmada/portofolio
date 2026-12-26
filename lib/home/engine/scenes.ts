@@ -1,4 +1,4 @@
-import { ease, mix, rnd, span, type SceneId, type View } from "../timeline";
+import { clamp, ease, INTRO, mix, ringSpot, rnd, span, TURN, type SceneId, type View } from "../timeline";
 import type { Life } from "./faces";
 import { sliceImage, sliceText, tear } from "./tear";
 
@@ -13,6 +13,15 @@ const one = <T extends Element = HTMLElement>(root: Element, selector: string) =
 const all = <T extends Element = HTMLElement>(root: Element, selector: string) => [...root.querySelectorAll<T>(selector)];
 const move = (x: number, y: number) => `translate3d(${x}px,${y}px,0)`;
 const fade = (el: HTMLElement, v: number) => { el.style.opacity = String(v); };
+const unmark = (root: Element, ...names: string[]) =>
+  names.forEach((name) => all(root, `.${name}`).forEach((el) => el.classList.remove(name)));
+
+type Spot = { x: number; y: number; w: number };
+/** Centre and width of an element inside its pinned screen. */
+function restingSpot(el: Element, section: Element): Spot {
+  const a = one(section, ".pin").getBoundingClientRect(), b = el.getBoundingClientRect();
+  return { x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width };
+}
 type Actor = (section: HTMLElement, stage: Stage) => SceneActor;
 
 const hero: Actor = (section, { life }) => {
@@ -54,6 +63,101 @@ const teams: Actor = (section) => {
   };
 };
 
+/** Fragments form a ring around the title. Then each project gets one unit of scroll and tears into the next. */
+const work: Actor = (section, { go }) => {
+  const title = one(section, ".stage-title"), nav = one(section, ".stage-nav");
+  const jumps = all<HTMLButtonElement>(section, ".jump button");
+  const cards = all(section, ".project").map((el) => {
+    const media = one(el, ".media");
+    return { el, media, info: one(el, ".info"), picture: sliceImage(media, 12, true) };
+  });
+  const n = cards.length, units = INTRO + n;
+  const listening = new AbortController();
+  jumps.forEach((button, i) => button.addEventListener("click", () => go("work", (INTRO + i + TURN / 2) / units), { signal: listening.signal }));
+  let view: View, slots: Spot[] = [];
+
+  function place(i: number, x: number, y: number, scale: number, rotate: number, opacity: number, z: number) {
+    const { el, media } = cards[i], slot = slots[i];
+    media.style.transform = `${move(x - slot.x, y - slot.y)} scale(${scale}) rotate(${rotate}deg)`;
+    fade(media, opacity);
+    media.style.setProperty("--line", `${1 / scale}px`);
+    el.style.zIndex = String(z);
+  }
+  function text(i: number, v: number, shift = 0) {
+    const { el, info } = cards[i];
+    fade(info, v);
+    info.style.transform = move(shift, 0);
+    el.classList.toggle("on", v > 0.6);
+  }
+  function heading(v: number) {
+    fade(title, v);
+    title.style.visibility = v < 0.01 ? "hidden" : "visible";
+  }
+
+  function ring(q: number) {
+    const { W, H, C, small } = view, cx = W / 2, cy = (H - 72) / 2 + 20;
+    const join = ease(span(q, 0, 0.5)), open = ease(span(q, 0.66, 1)), shown = span(q, 0, 0.08);
+    heading(span(q, 0.06, 0.26) * (1 - span(q, 0.64, 0.78)));
+    cards.forEach(({ picture }, i) => {
+      const { x, y } = ringSpot(i, n, view, join), slot = slots[i];
+      const turn = (1 - join) * (rnd(i + 9) - 0.5) * 80, scale = (C * (small ? 0.29 : 0.22)) / slot.w;
+      if (i === 0) {
+        place(0, mix(x, slot.x, open), mix(y, slot.y, open), mix(scale, 1, open), turn, shown, 5);
+        tear(picture, Math.max(1 - join, Math.sin(open * Math.PI) * 0.35), 0, slot.w * 0.5);
+        text(0, span(q, 0.9, 1));
+      } else {
+        const out = 1 + open * 1.4;
+        place(i, cx + (x - cx) * out, cy + (y - cy) * out, scale, turn, shown * (1 - span(open, 0.1, 0.8)), 2);
+        tear(picture, Math.max(1 - join, open), i * 7, slot.w * 0.5);
+        text(i, 0);
+      }
+    });
+  }
+  /** Project k tears into project k + 1, band by band. */
+  function changeChannel(k: number, t: number) {
+    const force = Math.sin(t * Math.PI), reach = view.W * (view.small ? 0.35 : 0.22);
+    const swap = (band: number) => 0.25 + rnd(band * 5.3 + k) * 0.5;
+    const show = (i: number, opacity: number, z: number) => place(i, slots[i].x, slots[i].y, 1, 0, opacity, z);
+    cards.forEach(({ picture }, i) => {
+      if (i === k || (i === k + 1 && t > 0)) return;
+      show(i, 0, 1);
+      tear(picture, 0, i, 0);
+      text(i, 0);
+    });
+    show(k, 1, 3);
+    tear(cards[k].picture, force, k * 11, reach, t > 0 ? (band) => t < swap(band) : undefined);
+    text(k, 1 - span(t, 0, 0.35), -60 * t);
+    if (k + 1 < n && t > 0) {
+      show(k + 1, 1, 4);
+      tear(cards[k + 1].picture, force, k * 11 + 5, reach, (band) => t >= swap(band));
+      text(k + 1, span(t, 0.65, 1), 60 * (1 - t));
+    }
+  }
+
+  return {
+    measure(next) {
+      view = next;
+      slots = cards.map(({ media }) => restingSpot(media, section));
+    },
+    draw(_, t) {
+      const u = t * units, v = u - INTRO, k = clamp(Math.floor(v), 0, n - 1);
+      const turn = k < n - 1 ? span(v - k, TURN, 1) : 0, shown = span(u, 0.3, 0.9);
+      fade(nav, shown);
+      nav.classList.toggle("off", shown < 0.5);
+      if (v < 0) ring(u / INTRO);
+      else { heading(0); changeChannel(k, turn); }
+      const now = v < -0.15 ? -1 : turn > 0.5 ? k + 1 : k;
+      jumps.forEach((button, i) => (i === now ? button.setAttribute("aria-current", "true") : button.removeAttribute("aria-current")));
+    },
+    destroy() {
+      listening.abort();
+      cards.forEach(({ picture }) => picture.destroy());
+      jumps.forEach((button) => button.removeAttribute("aria-current"));
+      unmark(section, "on", "off");
+    },
+  };
+};
+
 const contact: Actor = (section, { life }) => {
   const pin = one(section, ".pin"), row = one(section, ".contact-row"), net = one<HTMLCanvasElement>(section, ".net");
   const words = one(section, ".huge"), target = sliceText(words, 9);
@@ -72,5 +176,5 @@ const contact: Actor = (section, { life }) => {
 
 /** A scene without an actor would simply stay pinned. */
 export const ACTORS: Partial<Record<SceneId, Actor>> = {
-  hero, teams, contact,
+  hero, teams, work, contact,
 };

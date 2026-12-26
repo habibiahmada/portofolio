@@ -104,3 +104,23 @@ export function focusWindow(
       return { from: 0, to: 1, go: 0 };
   }
 }
+
+/**
+ * Centre of fragment i of n while the fragments circle the "Featured projects" title.
+ * join: 0 still flying in, 1 in the ring.
+ */
+export function ringSpot(i: number, n: number, { W, H, C, small }: View, join: number): { x: number; y: number } {
+  const cx = W / 2, cy = (H - 72) / 2 + 20, far = 1 + (1 - join) * (0.7 + rnd(i + 2) * 0.9);
+  if (!small) {
+    const angle = -Math.PI / 2 + ((i + 0.5) / n) * Math.PI * 2 + (1 - join) * 1.5;
+    return { x: cx + Math.cos(angle) * C * 0.385 * far, y: cy + Math.sin(angle) * H * 0.315 * far };
+  }
+  // A phone has no room beside the title: one row above it, one below.
+  const above = Math.ceil(n / 2), row = i < above ? -1 : 1, count = i < above ? above : n - above;
+  const column = (i < above ? i : i - above) - (count - 1) / 2;
+  const step = 0.31 * Math.min(1, 2 / Math.max(1, count - 1));
+  return {
+    x: cx + column * W * step * far,
+    y: cy + row * H * (0.24 + (Math.abs(column) < 0.5 ? 0.07 : 0)) * far,
+  };
+}

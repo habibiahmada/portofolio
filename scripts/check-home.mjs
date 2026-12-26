@@ -542,6 +542,78 @@ const suites = {
     check("leave no errors", !page.errors.length, page.errors);
     await page.done();
   },
+
+  async work() {
+    const project = (n) => (2.3 + n + 0.3) / 8.3;
+    await each([[DESKTOP, "dark"], [[1024, 600], "light"], [PHONE, "light"], [[768, 1024], "dark"]], async ([size, scheme]) => {
+      const page = await openHome({ size, scheme }), at = `work ${tag(size, scheme)}`;
+      for (let i = 0; i < 6; i++) {
+        const card = page.locator(".project").nth(i);
+        if (i % 2) await goTo(page, "work", project(i));
+        else {
+          if (!i) await goTo(page, "work", project(2));
+          await page.locator(".jump button").nth(i).click();
+          await settle(page, 700);
+        }
+        const text = await card.evaluate((el) => {
+          const nav = document.querySelector(".stage-nav").getBoundingClientRect().top;
+          return [...el.querySelectorAll("h3, .result, .story-text, .links")].every((n) => { const r = n.getBoundingClientRect(); return r.top >= 64 && r.bottom <= nav + 1; })
+            && +getComputedStyle(el.querySelector(".info")).opacity > 0.98;
+        });
+        check(`${at} project ${i + 1} text fits`, text);
+        for (const link of await card.locator(".links a:visible").all()) {
+          check(`${at} project ${i + 1} ${(await link.textContent()).slice(0, 14)}`, await reachable(link));
+        }
+        const current = await page.evaluate(() => [...document.querySelectorAll(".jump button")].findIndex((b) => b.getAttribute("aria-current") === "true"));
+        check(`${at} project ${i + 1} is marked`, current === i, current);
+      }
+      await page.done();
+    });
+    const jobs = [
+      async () => {
+        const page = await openHome();
+        await goTo(page, "work", project(0));
+        await page.locator(".project a").first().focus();
+        const seen = [];
+        for (let i = 0; i < 11; i++) {
+          await settle(page, 260);
+          seen.push(await page.evaluate(() => [...document.querySelectorAll(".project")].findIndex((el) => el.contains(document.activeElement))));
+          check(`work Tab stop ${i + 1} is on screen`, await page.evaluate(() => {
+            const el = document.activeElement, r = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          }));
+          await page.keyboard.press("Tab");
+        }
+        check("work Tab follows the projects", seen.join() === "0,0,1,1,2,2,3,3,4,4,5", seen);
+        await page.done();
+      },
+      async () => {
+        const page = await openHome({ before: (p) => p.route(/hkgold|hk-gold|hk_gold/i, (r) => (r.request().resourceType() === "image" ? r.abort() : r.continue())) });
+        await goTo(page, "work", project(1));
+        const card = page.locator(".project").nth(1);
+        const broken = await card.locator("img").first().evaluate((el) => el.complete && !el.naturalWidth);
+        check("work the test really broke one picture", broken, await card.locator("img").first().evaluate((el) => el.currentSrc));
+        check("work a broken picture leaves its text", await card.locator(".info").evaluate((el) => +getComputedStyle(el).opacity > 0.98) && await reachable(card.locator("a").first()));
+        for (const t of [0.2, 0.7, 0.9, 1.5]) await goTo(page, "work", (2.3 + 1 + t) / 8.3);
+        const mine = page.errors.filter((e) => !/Failed to load resource/.test(e));
+        check("work a broken picture throws nothing", !mine.length, mine);
+        await page.done();
+      },
+      async () => {
+        const page = await openHome({ scheme: "light" });
+        const edge = (t) => goTo(page, "work", t).then(() => page.evaluate(() => {
+          const media = document.querySelectorAll(".project")[3].querySelector(".media"), torn = media.classList.contains("torn");
+          const css = getComputedStyle(torn ? media.querySelector(".slices i") : media.querySelector("img"));
+          return { torn, edge: torn ? css.boxShadow : `${css.outlineStyle} ${css.outlineColor}` };
+        }));
+        const rest = await edge(project(3)), mid = await edge((2.3 + 3 + 0.8) / 8.3);
+        check("work a white picture has an edge at rest", !rest.torn && rest.edge === "solid rgb(196, 196, 204)", rest);
+        check("work a white picture has an edge while torn", mid.torn && mid.edge.includes("rgb(196, 196, 204)"), mid);
+        await page.done();
+      },
+    ];
+    await each(jobs, async (job) => { try { await job(); } catch (error) { check("work ran to the end", false, String(error).slice(0, 300)); } });
+  },
 };
 
 const wanted = process.argv.slice(2);

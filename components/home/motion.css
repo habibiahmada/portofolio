@@ -124,6 +124,51 @@ html[data-home-motion] [data-home] {
   & .scene-teams h2 { margin-bottom: 36px; }
   & .scraps li { will-change: transform; }
 
+  /* Projects */
+  & .stage-title {
+    position: absolute;
+    z-index: 60;
+    inset: 0;
+    display: grid;
+    margin: 0;
+    padding: 0 24px 32px;
+    place-content: center;
+    font-size: clamp(1.7rem, 2.8vw, 2.5rem);
+    text-align: center;
+    pointer-events: none;
+  }
+  & .project { position: absolute; inset: 64px 0 80px; margin: 0; pointer-events: none; }
+  & .project.on { pointer-events: auto; }
+  & .media { justify-self: end; width: min(100%, calc((100dvh - 200px) * 1.87)); will-change: transform; }
+  & .info { position: relative; z-index: 70; gap: 12px; }
+  & .links { margin-top: 0; }
+  & .stage-nav {
+    position: absolute;
+    z-index: 80;
+    inset: auto 0 20px;
+    justify-content: space-between;
+    padding: 0 var(--pad);
+    pointer-events: auto;
+  }
+  & .stage-nav.off { pointer-events: none; }
+  & .jump { display: flex; gap: 4px; }
+  & .jump button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 22px;
+    color: var(--dim);
+    font-size: .88rem;
+    transition: background-color .15s, color .15s;
+  }
+  & .jump button:hover { color: var(--ink); }
+  & .jump button:active { color: var(--accent); }
+  & .jump button[aria-current="true"] { background: var(--ink); color: var(--on-ink); font-weight: 600; }
+  & .jump .num { display: none; }
+
   /* Contact */
   & .contact-inner { position: absolute; inset: 64px var(--pad) 0; display: grid; align-content: center; }
   & .huge > .slices i { inset: 0; font-style: normal; }
