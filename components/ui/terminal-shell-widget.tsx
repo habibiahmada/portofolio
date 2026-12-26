@@ -69,7 +69,7 @@ export function TerminalShellWidget() {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-30 pointer-events-none pb-[env(safe-area-inset-bottom,0px)] pr-[env(safe-area-inset-right,0px)]"
+      className="terminal-shell fixed bottom-4 right-4 z-30 pointer-events-none pb-[env(safe-area-inset-bottom,0px)] pr-[env(safe-area-inset-right,0px)]"
     >
       <div className="pointer-events-auto flex flex-col items-end gap-2 max-w-[min(calc(100vw-2rem),18rem)] sm:max-w-xs">
         <div
@@ -117,7 +117,7 @@ export function TerminalShellWidget() {
             />
           </span>
 
-          <span className="hidden sm:inline truncate max-w-[9rem] md:max-w-none text-[11px] sm:text-xs">
+          <span className="terminal-label hidden sm:inline truncate max-w-[9rem] md:max-w-none text-[11px] sm:text-xs">
             check in your shell!
             <span
               className="ml-0.5 inline-block w-[0.45em] bg-[var(--navy-accent-text)] motion-safe:animate-[terminal-cursor-blink_1.1s_step-end_infinite]"

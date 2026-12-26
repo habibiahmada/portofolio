@@ -15,12 +15,13 @@ import { scroller } from "@/lib/scroll";
 export function SmoothScroll() {
   const pathname = usePathname();
 
-  // A page reads `cameBack` in its layout effect, before this passive effect clears it.
+  // A page may mount well after the address changed (its loading state comes first), so this
+  // only forgets a page once a different one opens.
   useEffect(() => {
-    scroller.cameBack = false;
+    if (scroller.cameBackTo !== pathname) scroller.cameBackTo = "";
   }, [pathname]);
   useEffect(() => {
-    const onPopState = () => { scroller.cameBack = true; };
+    const onPopState = () => { scroller.cameBackTo = window.location.pathname; };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);

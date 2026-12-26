@@ -149,6 +149,8 @@ describe("BOOT_SCRIPT", () => {
     expect(boot(roomy, { wait: 3999 }).has("data-home-motion")).toBe(true);
     expect(boot(roomy, { wait: 4000 }).has("data-home-motion")).toBe(false);
     expect(boot(roomy, { wait: 4000, ready: true }).has("data-home-motion")).toBe(true);
+    expect(boot(roomy, { wait: 4000 }).has("data-home-late")).toBe(true);
+    expect(boot(roomy, { wait: 4000, ready: true }).has("data-home-late")).toBe(false);
   });
 });
 

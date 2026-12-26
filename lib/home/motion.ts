@@ -17,12 +17,13 @@ export function shouldMove(v: { width: number; height: number; reduce: boolean; 
 /**
  * `shouldMove` as an inline script, run before the first paint so the scenes have
  * their final height from the start. If the engine never arrives, it takes the
- * motion layout away again: a plain page beats empty pinned screens.
+ * motion layout away again: a plain page beats empty pinned screens. `data-home-late`
+ * then tells an engine that arrives after all that someone may already be reading.
  */
 export const BOOT_SCRIPT = `(function(){
 var r=document.documentElement,w=window.innerWidth,h=window.innerHeight,p=false;
 try{p=window.localStorage.getItem("${PLAIN_KEY}")==="1"}catch(e){}
 if(p||w<${MIN_WIDTH}||h<(w<=${SMALL_MAX}?${MIN_HEIGHT_SMALL}:${MIN_HEIGHT})||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
 r.setAttribute("data-home-motion","");
-setTimeout(function(){if(!r.hasAttribute("data-home-ready"))r.removeAttribute("data-home-motion")},${PATIENCE_MS});
+setTimeout(function(){if(r.hasAttribute("data-home-motion")&&!r.hasAttribute("data-home-ready")){r.removeAttribute("data-home-motion");r.setAttribute("data-home-late","")}},${PATIENCE_MS});
 })()`;

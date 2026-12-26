@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Certified } from '@/components/home/certified'
 import { Contact } from '@/components/home/contact'
 import { Hero } from '@/components/home/hero'
+import { HomeMotion } from '@/components/home/home-motion'
 import { Press } from '@/components/home/press'
 import { Process } from '@/components/home/process'
 import { Story } from '@/components/home/story'
@@ -55,6 +56,7 @@ export default async function Home() {
   return (
     <PageTransition>
       <main data-home>
+        <HomeMotion specs={specs} />
         <Analytics />
         <Hero {...scene('hero')} />
         {teams.length > 0 && <Teams {...scene('teams')} teams={teams} />}

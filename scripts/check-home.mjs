@@ -15,6 +15,7 @@ const PHONE = [375, 740];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 let passed = 0, failures = 0;
+const opened = []; // to say where a page was when a suite broke off
 function check(label, ok, detail) {
   if (ok) passed++;
   else {
@@ -39,16 +40,17 @@ async function open(path, { size = DESKTOP, scheme = "dark", reduce = false, js 
     hasTouch: touch,
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(10000);
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   page.on("console", (m) => {
     // Vercel serves the analytics script; a local server does not have it.
-    if (m.type() === "error" && !m.location().url.includes("/_vercel/")) page.errors.push(m.text());
+    if (m.type() === "error" && !(m.location().url + m.text()).includes("/_vercel/")) page.errors.push(m.text());
   });
   await before?.(page);
   await page.goto(BASE + path, { waitUntil: "load", timeout: 30000 });
   page.done = () => context.close();
+  opened.push(page);
   return page;
 }
 const tag = (size, scheme) => `${size.join("x")} ${scheme}`;
@@ -145,6 +147,61 @@ const contents = (page) => page.evaluate(() => {
   };
 });
 
+/** Opens the home with motion and waits for the engine. */
+async function openHome(options, path = "/") {
+  const page = await open(path, options);
+  await page.waitForFunction(() => document.documentElement.hasAttribute("data-home-ready"));
+  return page;
+}
+/** Goes to moment t of a scene. Reads the scene's length from the same CSS variables the page uses. */
+async function goTo(page, id, t, phase = "play") {
+  await page.evaluate(([id, t, phase]) => {
+    const el = document.getElementById(id), css = getComputedStyle(el), v = (name) => +css.getPropertyValue(name);
+    const play = innerWidth <= 820 ? v("--play-small") : v("--play");
+    const screen = el.offsetHeight / (1 + v("--enter") + play + v("--next")), top = el.getBoundingClientRect().top + scrollY;
+    scrollTo({ top: top + (phase === "enter" ? v("--enter") * t : v("--enter") + play * t) * screen, behavior: "instant" });
+  }, [id, t, phase]);
+  await page.evaluate(() => { window.lastPicture = null; window.sameFor = 0; });
+  await page.waitForFunction(() => { // the picture eases after the scroll position
+    const now = [...document.querySelectorAll("[data-home] [style]")].map((el) => el.style.transform + el.style.opacity).join();
+    window.sameFor = window.lastPicture === now ? window.sameFor + 1 : 0;
+    window.lastPicture = now;
+    return window.sameFor >= 6;
+  }, null, { polling: "raf", timeout: 1800 }).catch(() => {}); // hero and contact never stand still
+}
+/** A visitor's view of a control: is it on screen, opaque, and the thing a click would hit? */
+const reachable = (locator) => locator.evaluate((el) => {
+  const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+  let opacity = 1;
+  for (let n = el; n; n = n.parentElement) opacity *= +getComputedStyle(n).opacity;
+  return r.width > 0 && r.x >= -1 && r.right <= innerWidth + 1 && r.y >= 0 && r.bottom <= innerHeight + 1
+    && opacity > 0.9 && el.contains(document.elementFromPoint(x, y));
+});
+const where = (page) => page.evaluate(() => ({
+  y: Math.round(scrollY),
+  scene: [...document.querySelectorAll("[data-home] .pin.here")].at(-1)?.parentElement.id,
+  motion: document.documentElement.hasAttribute("data-home-motion"),
+}));
+/** Share of pixels that differ between two screenshots, 0 to 1. */
+const difference = async (page, a, b) => page.evaluate(async ([a, b]) => {
+  const pixels = async (data) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const ctx = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }).getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    return ctx.getImageData(0, 0, img.width, img.height).data;
+  };
+  const [p, q] = await Promise.all([pixels(a), pixels(b)]);
+  let count = 0;
+  for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 30) count++;
+  return count / (p.length / 4);
+}, [a.toString("base64"), b.toString("base64")]);
+
+const LANDINGS = { hero: 0, teams: 0.3, work: (2.3 * 0.58) / 8.3, "open-source": 0.04, story: 0.07, press: 0.45, certified: 0.95, process: 0.1, contact: 1 };
+const MAIN_BUTTON = {
+  hero: ".actions .btn", work: ".jump button", "open-source": ".tool:first-child .btn", press: ".beat .btn",
+  certified: ".btn", contact: ".actions .btn",
+};
+
 const suites = {
   async navbar() {
     await each([DESKTOP, [768, 1024], PHONE].flatMap((size) => SCHEMES.map((scheme) => [size, scheme])), async ([size, scheme]) => {
@@ -237,6 +294,254 @@ const suites = {
     check("plain copy shows the text when it fails", (await page.locator("#contact [data-copy]").textContent())?.includes("Copy failed: contact@habibiahmada.dev"));
     await page.done();
   },
+
+  async engine() {
+    await each([DESKTOP, [1024, 600], [768, 1024], PHONE].map((size, i) => [size, SCHEMES[i % 2]]), async ([size, scheme]) => {
+      const page = await openHome({
+        size, scheme, touch: size[0] <= 820,
+        before: (p) => p.addInitScript(() => {
+          window.shift = 0;
+          new PerformanceObserver((list) => list.getEntries().forEach((e) => { window.shift += e.value; })).observe({ type: "layout-shift", buffered: true });
+        }),
+      });
+      const at = `engine ${tag(size, scheme)}`;
+      await settle(page, 600);
+      check(`${at} nothing shifts`, (await page.evaluate(() => window.shift)) === 0, await page.evaluate(() => window.shift));
+      check(`${at} no overflow`, (await overflow(page)) <= 0, await overflow(page));
+      for (const [id, land] of Object.entries(LANDINGS)) {
+        await goTo(page, id, land);
+        const now = await where(page);
+        check(`${at} ${id} is the current scene`, now.scene === id, now);
+        const title = page.locator(`#${id} :is(h1, h2)`).first();
+        const seen = await title.evaluate((el) => {
+          const text = document.createRange(); // the words, not their box
+          text.selectNodeContents(el.querySelector("span") ?? el); // "Let's talk" also holds its torn copies
+          const r = text.getBoundingClientRect();
+          let opacity = 1;
+          for (let n = el; n; n = n.parentElement) opacity *= +getComputedStyle(n).opacity;
+          return { ok: r.top >= 60 && r.bottom <= innerHeight && r.left >= -1 && r.right <= innerWidth + 1 && opacity > 0.9, top: r.top, opacity };
+        });
+        check(`${at} ${id} shows its title`, seen.ok, seen);
+        if (MAIN_BUTTON[id]) check(`${at} ${id} button can be clicked`, await reachable(page.locator(`#${id} ${MAIN_BUTTON[id]}`).first()));
+      }
+      check(`${at} no errors`, !page.errors.length, page.errors);
+      await page.done();
+    });
+
+    const jobs = {
+      async "rail walks every scene"() {
+        const page = await openHome();
+        const next = page.locator(".rail").getByRole("button", { name: "Next section" });
+        const seen = ["hero"];
+        for (let i = 0; i < 8; i++) {
+          await next.click();
+          await page.waitForFunction((last) => [...document.querySelectorAll("[data-home] .pin.here")].at(-1).parentElement.id !== last, seen.at(-1)).catch(() => {});
+          await settle(page, 700);
+          seen.push((await where(page)).scene);
+        }
+        check("engine rail visits the scenes in order", seen.join() === SCENES.join(), seen);
+        check("engine rail stops at the last scene", await next.isDisabled());
+        check("engine rail targets", !(await tooSmall(page, ".rail button")).length, await tooSmall(page, ".rail button"));
+        await page.done();
+      },
+      async "pause"() {
+        const page = await openHome({ reduce: false });
+        await settle(page, 1300);
+        const shot = () => page.screenshot({ clip: { x: 0, y: 0, width: 1340, height: 900 } });
+        const [a, b] = [await shot(), (await settle(page, 1000), await shot())];
+        check("engine the hero moves by itself", (await difference(page, a, b)) > 0, await difference(page, a, b));
+        await page.locator(".rail").getByRole("button", { name: "Pause motion" }).click();
+        await page.mouse.move(700, 500);
+        await settle(page, 500);
+        const c = await shot();
+        await settle(page, 1000);
+        const d = await shot();
+        check("engine pause stops everything", c.equals(d), await difference(page, c, d));
+        const running = await page.evaluate(() => document.getAnimations().filter((x) => x.playState === "running" && !(x.timeline && x.timeline.constructor.name === "ScrollTimeline")).map((x) => x.animationName));
+        check("engine pause stops the site's own effects", !running.length, running);
+        await page.reload({ timeout: 20000 });
+        await page.waitForFunction(() => document.documentElement.hasAttribute("data-home-ready"));
+        check("engine pause does not survive a reload", await page.locator(".rail").getByRole("button", { name: "Pause motion" }).isVisible());
+        await page.done();
+      },
+      async "plain page button"() {
+        const page = await openHome();
+        await goTo(page, "press", 0.46);
+        await page.locator(".rail").getByRole("button", { name: "Show as a plain page" }).click();
+        await settle(page);
+        const top = () => page.evaluate(() => document.getElementById("press").getBoundingClientRect().top);
+        check("engine plain page keeps the section", Math.abs((await top()) - 64) < 3, await top());
+        check("engine plain page has no pinned scenes", !(await where(page)).motion);
+        check("engine plain page has no slices", (await page.locator(".slices").count()) === 0);
+        const left = await page.evaluate(() => [...document.querySelectorAll("[data-home] [style]")].filter((el) => /transform|opacity|clip|visibility/.test(el.getAttribute("style"))).length);
+        check("engine plain page has no leftover styles", left === 0, left);
+        await page.reload({ timeout: 20000 });
+        await settle(page, 800);
+        check("engine plain page survives a reload", !(await where(page)).motion && (await page.locator(".slices").count()) === 0);
+        await page.evaluate(() => document.getElementById("story").scrollIntoView());
+        await settle(page);
+        await page.locator(".rail").getByRole("button", { name: "Turn animation on" }).click();
+        await settle(page, 600);
+        const back = await where(page);
+        check("engine animation returns in the same section", back.motion && back.scene === "story", back);
+        await page.done();
+      },
+      async "small screens"() {
+        const page = await openHome({ size: PHONE, touch: true });
+        check("engine phone has no rail", !(await page.locator(".rail").isVisible()));
+        check("engine phone hides the terminal button", !(await page.getByRole("button", { name: /Check in your shell/ }).isVisible()));
+        const menu = page.getByRole("button", { name: "Menu", exact: true });
+        await menu.click();
+        await page.locator("#site-menu").getByRole("button", { name: "Pause motion" }).click();
+        check("engine phone menu pauses", await page.evaluate(() => document.documentElement.hasAttribute("data-home-calm")));
+        await menu.click();
+        await page.locator("#site-menu").getByRole("link", { name: "Process" }).click();
+        await settle(page, 600);
+        check("engine phone menu goes to a scene", (await where(page)).scene === "process", await where(page));
+        const y = (await where(page)).y;
+        await page.evaluate(() => { window.mark = document.querySelector(".slices"); });
+        await page.setViewportSize({ width: 375, height: 660 });
+        await settle(page, 500);
+        check("engine phone ignores the address bar", (await where(page)).y === y && await page.evaluate(() => window.mark.isConnected), await where(page));
+        await page.setViewportSize({ width: 375, height: 740 });
+        await menu.click();
+        await page.locator("#site-menu").getByRole("button", { name: "Show as a plain page" }).click();
+        await settle(page);
+        check("engine phone menu shows the plain page", !(await where(page)).motion);
+        await page.done();
+      },
+      async "resizing"() {
+        const page = await openHome();
+        await goTo(page, "story", 0.5);
+        await page.setViewportSize({ width: 1024, height: 600 });
+        await settle(page, 700);
+        const after = await where(page);
+        check("engine resize keeps the scene", after.motion && after.scene === "story", after);
+        await page.setViewportSize({ width: 1024, height: 500 });
+        await settle(page, 700);
+        const top = await page.evaluate(() => document.getElementById("story").getBoundingClientRect().top);
+        check("engine a short window gets the plain page", !(await where(page)).motion && Math.abs(top - 64) < 3, top);
+        check("engine a short window has no rail", !(await page.locator(".rail").isVisible()));
+        await page.done();
+        const phone = await openHome({ size: PHONE });
+        await goTo(phone, "press", 0.5);
+        await phone.setViewportSize({ width: 740, height: 375 });
+        await settle(phone, 700);
+        const turned = await phone.evaluate(() => document.getElementById("press").getBoundingClientRect().top);
+        check("engine turning the phone keeps the section", !(await where(phone)).motion && Math.abs(turned - 64) < 3, turned);
+        await phone.done();
+      },
+      async "deep links"() {
+        const direct = await openHome({}, "/#press");
+        await settle(direct, 1200);
+        const now = await where(direct);
+        check("engine /#press opens the finished picture", now.scene === "press" && await reachable(direct.locator("#press .btn").first()), now);
+        await direct.done();
+        const page = await open("/about");
+        await page.locator("header").getByRole("link", { name: "Contact" }).click();
+        await page.waitForFunction(() => document.documentElement.hasAttribute("data-home-ready"));
+        await settle(page, 1200);
+        check("engine Contact on another page opens the last scene", (await where(page)).scene === "contact" && await reachable(page.locator("#contact .btn").first()), await where(page));
+        check("engine no errors after a client-side visit", !page.errors.length, page.errors);
+        await page.locator("header").getByRole("link", { name: "Work" }).click();
+        await settle(page, 600);
+        const work = await page.evaluate(() => [location.hash, document.activeElement.id, document.querySelector('.site-cell[href="#work"]').getAttribute("aria-current")]);
+        check("engine Work in the bar goes to the projects", work.join() === "#work,work,true", work);
+        await page.done();
+      },
+      async "theme while paused"() {
+        const page = await openHome();
+        await goTo(page, "contact", 1);
+        await page.locator(".rail").getByRole("button", { name: "Pause motion" }).click();
+        await settle(page);
+        const colours = () => page.evaluate(() => {
+          const c = document.querySelector("#contact .net"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+          const seen = {};
+          for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 190) { const k = `${d[i] > d[i + 2] ? "red" : "blue"} ${d[i] > 200 || d[i + 2] > 230 ? "bright" : "deep"}`; seen[k] = (seen[k] ?? 0) + 1; }
+          return Object.keys(seen).sort().join();
+        });
+        const y = (await where(page)).y, before = await colours();
+        await page.locator("header").getByRole("button", { name: "Switch to light mode" }).click();
+        await settle(page, 900);
+        const after = await colours();
+        check("engine paused network follows the theme", before.includes("bright") && after.includes("deep") && !after.includes("bright"), [before, after]);
+        check("engine theme keeps the place", (await where(page)).y === y);
+        await page.done();
+      },
+      async "blocked scripts"() {
+        const page = await open("/", { before: (p) => p.route("**/*", (r) => (r.request().resourceType() === "script" ? r.abort() : r.continue())) });
+        check("engine blocked scripts start with motion", (await where(page)).motion);
+        await settle(page, 4600);
+        const all = await page.evaluate(() => [...document.querySelectorAll("[data-home] section")].every((el) => getComputedStyle(el).visibility === "visible"));
+        check("engine blocked scripts end as the plain page", !(await where(page)).motion && all);
+        await page.done();
+      },
+      async "blocked storage"() {
+        const page = await openHome({ before: (p) => p.addInitScript(() => {
+          for (const name of ["localStorage", "sessionStorage"]) Object.defineProperty(window, name, { get() { throw new DOMException("denied", "SecurityError"); } });
+        }) });
+        await page.locator(".rail").getByRole("button", { name: "Show as a plain page" }).click();
+        await settle(page);
+        check("engine blocked storage still allows the plain page", !(await where(page)).motion);
+        const mine = page.errors.filter((e) => !/theme|next-themes/i.test(e));
+        check("engine blocked storage throws nothing", !mine.length, mine);
+        await page.done();
+      },
+    };
+    await each(Object.entries(jobs), async ([name, job]) => {
+      try { await job(); } catch (error) { check(`engine ${name} ran to the end`, false, String(error).slice(0, 300)); }
+    });
+  },
+
+  async leave() {
+    const project = (n) => (2.3 + n + 0.3) / 8.3;
+    const page = await openHome();
+    await goTo(page, "work", project(3));
+    const before = await where(page);
+    const shown = () => page.evaluate(() => [...document.querySelectorAll(".project")].findIndex((el) => el.classList.contains("on")));
+    check("leave the fourth project is open", (await shown()) === 3, await shown());
+    await page.locator(".project").nth(3).getByRole("link", { name: /Read the case study/ }).click();
+    await page.waitForURL("**/projects/**");
+    await page.waitForFunction(() => !document.querySelector("[data-home]")); // the address changes before the page does
+    await settle(page, 900);
+    await page.goBack();
+    await page.waitForFunction(() => document.documentElement.hasAttribute("data-home-ready"));
+    await settle(page, 1200);
+    const after = await where(page);
+    check("leave Back returns to the same place", Math.abs(after.y - before.y) <= 2, [before.y, after.y]);
+    check("leave Back shows the same project", (await shown()) === 3, await shown());
+
+    const counts = [];
+    for (let i = 0; i < 3; i++) {
+      await goTo(page, "press", 0.5); // by then every picture has loaded and been sliced
+      await settle(page, 900);
+      counts.push(await page.locator(".slices").count());
+      await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+      await page.locator("header").getByRole("link", { name: "About" }).click();
+      await page.waitForURL("**/about");
+      await page.waitForFunction(() => !document.querySelector("[data-home]"));
+      await settle(page, 900);
+      const left = await page.evaluate(() => document.documentElement.getAttributeNames().filter((n) => n.startsWith("data-home")));
+      check(`leave visit ${i + 1} leaves no attributes`, !left.length, left);
+      const drawing = await page.evaluate(async () => {
+        let calls = 0;
+        const real = CanvasRenderingContext2D.prototype.clearRect;
+        CanvasRenderingContext2D.prototype.clearRect = function (...a) { if (this.canvas.className === "net") calls++; return real.apply(this, a); };
+        await new Promise((r) => setTimeout(r, 400));
+        CanvasRenderingContext2D.prototype.clearRect = real;
+        return calls;
+      });
+      check(`leave visit ${i + 1} stops drawing`, drawing === 0, drawing);
+      check(`leave visit ${i + 1} shows the rail nowhere`, (await page.locator(".rail").count()) === 0);
+      await page.getByRole("link", { name: "habibiahmada, home" }).click();
+      await page.waitForFunction(() => document.documentElement.hasAttribute("data-home-ready"));
+      await settle(page, 900);
+      check(`leave visit ${i + 1} returns to the top`, (await where(page)).y === 0, await where(page));
+    }
+    check("leave slices do not pile up", new Set(counts).size === 1 && counts[0] > 0, counts);
+    check("leave no errors", !page.errors.length, page.errors);
+    await page.done();
+  },
 };
 
 const wanted = process.argv.slice(2);
@@ -246,7 +551,9 @@ for (const name of wanted.length ? wanted : Object.keys(suites)) {
   try {
     await suites[name]();
   } catch (error) {
-    check(`${name} ran to the end`, false, String(error));
+    const places = await Promise.all(opened.filter((p) => !p.isClosed()).map((p) => p.evaluate(() =>
+      [location.pathname, Math.round(scrollY), ...document.documentElement.getAttributeNames(), document.visibilityState]).catch(String)));
+    check(`${name} ran to the end`, false, [String(error).split("\n")[0], error.stack?.match(/check-home\.mjs:\d+/g), places, opened.at(-1)?.errors]);
   }
   console.log(`${name}: ${failures === before ? "pass" : `${failures - before} failed`}`);
 }

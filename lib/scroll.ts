@@ -8,8 +8,8 @@ let anchors = true;
 
 /** The one place that talks to Lenis. Everything also works without it (touch, reduced motion). */
 export const scroller = {
-  /** True between the browser's back or forward button and the page it leads to. */
-  cameBack: false,
+  /** The page that the browser's back or forward button last led to, until another page opens. */
+  cameBackTo: "",
 
   attach(instance: Lenis | null) {
     lenis = instance;
