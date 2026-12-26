@@ -1,0 +1,91 @@
+/* The navbar's lines again, then the name as wide as the page allows. */
+.site-footer {
+  view-timeline: --footer block;
+  margin-top: 48px;
+  overflow-x: clip;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+
+  & :is(a, .band) { transition: color .15s; }
+  & a:is(:hover, :active) { color: var(--accent); }
+  & a:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
+}
+.foot-rows {
+  display: flex;
+  margin: 0 var(--pad);
+  border-inline: 1px solid var(--rule);
+
+  & nav { flex: 1; }
+  & ul { display: flex; }
+  & nav li { flex: 1; border-right: 1px solid var(--rule); }
+  & a { display: flex; align-items: center; justify-content: center; height: 76px; font-size: 1.05rem; }
+  & .foot-social a { width: 68px; }
+  & .foot-social li + li { border-left: 1px solid var(--rule); }
+}
+.foot-name {
+  container-type: inline-size;
+  padding: clamp(40px, 7vw, 88px) 0 clamp(20px, 3vw, 36px);
+  margin: 0 var(--pad);
+  border-top: 1px solid var(--rule);
+
+  & .bands {
+    position: relative;
+    display: block;
+    height: 1em;
+    font: 700 15.4cqi/1 var(--font-heading);
+    letter-spacing: -.05em;
+    text-align: center;
+    white-space: nowrap;
+  }
+  & .band { position: absolute; inset: 0; clip-path: inset(var(--top) -100vw var(--bottom)); }
+  & b { color: var(--accent); }
+}
+.foot-note { padding: 0 var(--pad) 36px; color: var(--muted-foreground); text-align: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .band { transition: transform .5s cubic-bezier(.2, .8, .2, 1), text-shadow .5s; }
+  @media (hover: hover) {
+    .band:hover {
+      transform: translateX(calc(var(--way) * .3em));
+      text-shadow: -.05em 0 #ff1f3d, .05em 0 #1f6bff;
+      transition-duration: .06s;
+    }
+    .band:hover + .band, .band:has(+ .band:hover) {
+      transform: translateX(calc(var(--way) * .12em));
+      transition-duration: .06s;
+    }
+  }
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .band {
+      animation: name-closes linear backwards;
+      animation-timeline: --footer;
+      animation-range: entry 25% entry 92%;
+    }
+  }
+}
+@keyframes name-closes {
+  from { translate: var(--from) 0; text-shadow: -.16em 0 #ff1f3d, .16em 0 #1f6bff; }
+  to { translate: 0 0; text-shadow: 0 0 #ff1f3d, 0 0 #1f6bff; }
+}
+
+@media (max-width: 820px) {
+  .foot-rows { flex-direction: column; }
+  .foot-rows nav li:last-child { border-right: 0; }
+  .foot-rows .foot-social { border-top: 1px solid var(--rule); }
+  .foot-rows .foot-social li { flex: 1; }
+  .foot-rows .foot-social a { width: auto; }
+}
+@media (max-width: 520px) {
+  .foot-rows nav ul { flex-wrap: wrap; }
+  .foot-rows nav li { flex: 1 0 33%; }
+  .foot-rows nav li:nth-child(3) { border-right: 0; }
+  .foot-rows nav li:nth-child(n + 4) { border-top: 1px solid var(--rule); }
+  .foot-rows a { height: 64px; }
+  /* Two lines, so the name stays big on a phone. */
+  .foot-name .bands { height: 1.7em; font-size: 26cqi; line-height: .85; }
+  .foot-name .band > span { display: block; }
+}
+/* Below this width the last line would run under the terminal button. */
+@media (max-width: 1100px) {
+  .foot-note { padding-bottom: 100px; }
+}

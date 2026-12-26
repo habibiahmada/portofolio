@@ -1,21 +1,23 @@
-"use client";
-
+import type { CSSProperties } from "react";
 import Link from "next/link";
-import { PageShell } from "@/components/ui/page-shell";
+import "./footer.css";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
-  { label: "About", href: "/about" },
   { label: "Work", href: "/projects" },
-  { label: "Blog", href: "/blog" },
+  { label: "About", href: "/about" },
   { label: "Services", href: "/services" },
+  { label: "Blog", href: "/blog" },
 ];
 
-function GithubIcon({ size = 15 }: { size?: number }) {
+/** How far each slice of the name starts from its place, in letters. Uneven on purpose. */
+const SLICES = [-1.6, 0.9, -0.5, 2.1, -1.1, 0.6, -2.3, 1.3, -0.8];
+
+function GithubIcon() {
   return (
     <svg
-      width={size}
-      height={size}
+      width={22}
+      height={22}
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"
@@ -25,11 +27,11 @@ function GithubIcon({ size = 15 }: { size?: number }) {
   );
 }
 
-function LinkedinIcon({ size = 15 }: { size?: number }) {
+function LinkedinIcon() {
   return (
     <svg
-      width={size}
-      height={size}
+      width={22}
+      height={22}
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"
@@ -39,11 +41,11 @@ function LinkedinIcon({ size = 15 }: { size?: number }) {
   );
 }
 
-function InstagramIcon({ size = 15 }: { size?: number }) {
+function InstagramIcon() {
   return (
     <svg
-      width={size}
-      height={size}
+      width={22}
+      height={22}
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"
@@ -53,11 +55,11 @@ function InstagramIcon({ size = 15 }: { size?: number }) {
   );
 }
 
-function EmailIcon({ size = 15 }: { size?: number }) {
+function EmailIcon() {
   return (
     <svg
-      width={size}
-      height={size}
+      width={22}
+      height={22}
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"
@@ -86,77 +88,47 @@ const SOCIAL_LINKS = [
   { icon: EmailIcon, label: "Email", href: "mailto:contact@habibiahmada.dev" },
 ];
 
-export function Footer() {
-  const year = new Date().getFullYear();
-
+/** The name in horizontal slices. They close as the footer scrolls in, and slip under the pointer. */
+function Name() {
   return (
-    <footer
-      aria-label="Site footer"
-      className="w-full bg-transparent border-t border-black/5 dark:border-white/5 mt-12"
-    >
-      <PageShell wide className="py-16">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 items-start">
-        {/* Brand Column */}
-        <div className="md:col-span-5 space-y-4">
-          <p className="text-lg font-bold tracking-tight text-foreground">
-            habibiahmada<span className="text-brand">.</span>
-          </p>
-          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-sm font-medium">
-            Frontend-leaning full-stack developer. I ship web products end to end,
-            from UI systems to APIs, with a bias for clarity and measurable
-            performance.
-          </p>
-        </div>
+    <p className="foot-name">
+      <span className="sr-only">habibiahmada</span>
+      <span className="bands" aria-hidden="true">
+        {SLICES.map((from, i) => (
+          <span
+            key={i}
+            className="band"
+            style={{ "--top": `${(i / SLICES.length) * 100}%`, "--bottom": `${100 - ((i + 1) / SLICES.length) * 100}%`, "--from": `${from}em`, "--way": Math.sign(from) } as CSSProperties}
+          >
+            <span>habibi</span><span>ahmada<b>.</b></span>
+          </span>
+        ))}
+      </span>
+    </p>
+  );
+}
 
-        {/* Navigation Column */}
-        <nav aria-label="Footer navigation" className="md:col-span-3 space-y-4">
-          <p className="text-[10px] font-mono font-semibold uppercase tracking-widest text-muted-foreground">
-            Navigation
-          </p>
-          <ul role="list">
-            {NAV_LINKS.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  className="inline-flex min-h-11 min-w-11 items-center text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors duration-250"
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
+export function Footer() {
+  return (
+    <footer aria-label="Site footer" className="site-footer">
+      <div className="foot-rows">
+        <nav aria-label="Footer navigation">
+          <ul>
+            {NAV_LINKS.map(({ label, href }) => <li key={href}><Link href={href}>{label}</Link></li>)}
           </ul>
         </nav>
-
-        {/* Social Column */}
-        <div className="md:col-span-4 space-y-4">
-          <p className="text-[10px] font-mono font-semibold uppercase tracking-widest text-muted-foreground">
-            Social Profiles
-          </p>
-          <div className="flex flex-wrap gap-2.5">
-            {SOCIAL_LINKS.map(({ icon: Icon, label, href }) => (
-              <a
-                key={label}
-                href={href}
-                aria-label={label}
-                {...(href.startsWith("http")
-                  ? { target: "_blank", rel: "noopener noreferrer" }
-                  : {})}
-                className="w-11 h-11 shrink-0 flex items-center justify-center rounded-full border border-black/10 dark:border-white/10 hover:border-brand hover:text-brand text-muted-foreground transition-all duration-300 hover:scale-105"
-              >
-                <Icon size={14} />
+        <ul className="foot-social">
+          {SOCIAL_LINKS.map(({ icon: Icon, label, href }) => (
+            <li key={label}>
+              <a href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+                <Icon /><span className="sr-only">{label}</span>
               </a>
-            ))}
-          </div>
-        </div>
-        </div>
-      </PageShell>
-
-      {/* Bottom Bar */}
-      <div className="border-t border-black/5 dark:border-white/5 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 lg:px-12 flex flex-col sm:flex-row gap-4 items-center justify-center text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
-          <p>&copy; {year} Habibi Ahmad Aziz. All rights reserved.</p>
-        </div>
+            </li>
+          ))}
+        </ul>
       </div>
+      <Name />
+      <p className="foot-note">Full-stack developer in Karawang, Indonesia. &copy; {new Date().getFullYear()} Habibi Ahmad Aziz</p>
     </footer>
   );
 }
