@@ -16,10 +16,10 @@ const PAGES = [
 
 /** Scenes of the home page. Plain anchors: the home's scroll engine handles them. */
 const HOME_SECTIONS = [
-  { label: "Work", href: "#work" },
   { label: "Open source", href: "#open-source" },
   { label: "My story", href: "#story" },
   { label: "Press", href: "#press" },
+  { label: "Certificate", href: "#certified" },
   { label: "Process", href: "#process" },
 ] as const;
 
@@ -29,7 +29,7 @@ function closeMenu(event: React.MouseEvent<HTMLElement>) {
   if ((event.target as Element).closest("a, button")) event.currentTarget.hidePopover?.();
 }
 
-/** The ruled bar on every public page. Its links move into the menu at 820px and below. */
+/** The ruled bar on every public page. At 820px and below its links move into the menu and the rest becomes icons. */
 export function Navbar() {
   const pathname = usePathname();
   const home = useHome();
@@ -57,43 +57,49 @@ export function Navbar() {
                 <Link key={href} className="site-cell" href={href} aria-current={current(href)}>{label}</Link>
               ),
             )}
-            <AnimatedThemeToggle variant="cell" />
-            <button type="button" className="menu-button" popoverTarget="site-menu">Menu</button>
+            <AnimatedThemeToggle />
+            {isHome ? (
+              <a className="site-contact" href="#contact"><ControlIcon name="mail" /><span>Contact</span></a>
+            ) : (
+              <Link className="site-contact" href="/#contact"><ControlIcon name="mail" /><span>Contact</span></Link>
+            )}
+            <button type="button" className="menu-button" popoverTarget="site-menu">
+              <span className="burger" aria-hidden="true"><i /><i /><i /></span>
+              <span className="sr-only">Menu</span>
+            </button>
 
             <div id="site-menu" popover="auto" onClick={closeMenu}>
-              <ul>
-                {isHome
-                  ? HOME_SECTIONS.map(({ label, href }) => <li key={href}><a href={href}>{label}</a></li>)
-                  : <li><Link href="/">Home</Link></li>}
-                {PAGES.filter(({ href }) => !(isHome && href === "/projects")).map(({ label, href }) => (
-                  <li key={href}><Link href={href} aria-current={current(href)}>{label}</Link></li>
+              <ul className="menu-pages">
+                {!isHome && <li><Link href="/">Home</Link></li>}
+                {PAGES.map(({ label, href }) => (
+                  <li key={href}>
+                    {isHome && href === "/projects"
+                      ? <a href="#work">{label}</a>
+                      : <Link href={href} aria-current={current(href)}>{label}</Link>}
+                  </li>
                 ))}
-                {isHome && <li><a href={CV_URL} target="_blank" rel="noopener">CV</a></li>}
               </ul>
-              <div className="menu-tools">
-                <AnimatedThemeToggle variant="row" />
-                {home.active && !home.forced && (
-                  <>
-                    {home.motion && (
-                      <button type="button" onClick={() => homeStore.handlers?.toggleCalm()}>
-                        <ControlIcon name={home.calm ? "play" : "pause"} />
-                        <span>{home.calm ? "Play motion" : "Pause motion"}</span>
-                      </button>
-                    )}
-                    <button type="button" onClick={() => homeStore.handlers?.togglePlain()}>
-                      <ControlIcon name={home.plain ? "bands" : "list"} />
-                      <span>{home.plain ? "Turn animation on" : "Show as a plain page"}</span>
+              {isHome && (
+                <ul className="menu-sections" aria-label="On this page">
+                  {HOME_SECTIONS.map(({ label, href }) => <li key={href}><a href={href}>{label}</a></li>)}
+                  <li><a href={CV_URL} target="_blank" rel="noopener">CV</a></li>
+                </ul>
+              )}
+              {home.active && !home.forced && (
+                <div className="menu-tools">
+                  {home.motion && (
+                    <button type="button" onClick={() => homeStore.handlers?.toggleCalm()}>
+                      <ControlIcon name={home.calm ? "play" : "pause"} />
+                      <span className="sr-only">{home.calm ? "Play motion" : "Pause motion"}</span>
                     </button>
-                  </>
-                )}
-              </div>
+                  )}
+                  <button type="button" onClick={() => homeStore.handlers?.togglePlain()}>
+                    <ControlIcon name={home.plain ? "bands" : "list"} />
+                    <span className="sr-only">{home.plain ? "Turn animation on" : "Show as a plain page"}</span>
+                  </button>
+                </div>
+              )}
             </div>
-
-            {isHome ? (
-              <a className="site-contact" href="#contact">Contact</a>
-            ) : (
-              <Link className="site-contact" href="/#contact">Contact</Link>
-            )}
           </nav>
         </div>
         {isHome && <div className="read-progress" aria-hidden="true"><i /></div>}

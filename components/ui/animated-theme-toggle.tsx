@@ -39,10 +39,9 @@ function getTransitionOrigin(
 
 /**
  * Theme toggle using the View Transitions API: the other theme opens as a
- * circle from the button. `cell` is an icon in the navbar, `row` a labelled
- * row in its menu.
+ * circle from the button.
  */
-export function AnimatedThemeToggle({ variant }: { variant: 'cell' | 'row' }) {
+export function AnimatedThemeToggle() {
   const { setTheme, resolvedTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -95,11 +94,11 @@ export function AnimatedThemeToggle({ variant }: { variant: 'cell' | 'row' }) {
       ref={buttonRef}
       type="button"
       onClick={toggleTheme}
-      className={`theme-${variant}`}
+      className="theme-cell"
       style={mounted ? undefined : { visibility: 'hidden' }}
     >
       <ControlIcon name={isDark ? 'sun' : 'moon'} />
-      <span className={variant === 'cell' ? 'sr-only' : undefined}>
+      <span className="sr-only">
         {isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       </span>
     </button>
