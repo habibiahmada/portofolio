@@ -6,7 +6,7 @@ export function Teams({ teams, ...scene }: SceneProps & { teams: HomeTeam[] }) {
   return (
     <Scene {...scene} labelledBy="teams-title">
       <div className="teams-inner">
-        <h2 id="teams-title">Teams and schools I have built with</h2>
+        <h2 id="teams-title">Where I have learned and worked</h2>
         <ul className="scraps">
           {teams.map((team) => (
             <li key={team.id}>

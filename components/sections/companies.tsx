@@ -70,7 +70,7 @@ export function Companies({ initialData }: CompaniesProps) {
     >
       <PageShell wide>
         <h2 className="block w-full text-center font-mono text-xs sm:text-sm tracking-wider sm:tracking-widest text-muted-foreground uppercase mb-10 select-none px-2">
-          Teams and schools I have built with
+          Where I have learned and worked
         </h2>
 
         {showSkeleton && (
