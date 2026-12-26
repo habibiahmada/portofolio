@@ -331,7 +331,7 @@ const process: Actor = (section) => {
 };
 
 const contact: Actor = (section, { life }) => {
-  const pin = one(section, ".pin"), row = one(section, ".contact-row"), net = one<HTMLCanvasElement>(section, ".net");
+  const pin = one(section, ".pin"), lead = one(section, ".contact-lead"), rows = all(section, ".reach li"), net = one<HTMLCanvasElement>(section, ".net");
   const words = one(section, ".huge"), target = sliceText(words, 9);
   const face = life.add({ target, net, words, reach: 1 });
   return {
@@ -340,7 +340,12 @@ const contact: Actor = (section, { life }) => {
       pin.style.backgroundColor = `color-mix(in srgb, var(--page) ${span(e, 0, 0.8) * 100}%, transparent)`;
       face.set(1 - ease(span(e * 0.4 + t * 0.6, 0.2, 0.85)), span(e, 0.4, 0.9));
       fade(net, span(e, 0.5, 1));
-      fade(row, span(t, 0.45, 0.8));
+      fade(lead, span(t, 0.4, 0.7));
+      rows.forEach((row, i) => { // the rows slide in from both sides, like the slices of the title
+        const v = ease(span(t, 0.4 + i * 0.12, 0.7 + i * 0.12));
+        fade(row, v);
+        row.style.transform = move((1 - v) * (i % 2 ? 120 : -120), 0);
+      });
     },
     destroy: () => target.destroy(),
   };

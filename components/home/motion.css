@@ -281,7 +281,7 @@ html[data-home-motion] [data-home] {
   & .walk i { display: block; height: 100%; background: var(--accent-solid); transform-origin: left; }
 
   /* Contact */
-  & .contact-inner { position: absolute; inset: 64px var(--pad) 0; display: grid; align-content: center; }
+  & .contact-inner { position: absolute; inset: 64px var(--pad) 0; align-content: center; }
   & .huge > .slices i { inset: 0; font-style: normal; }
   & .huge.torn > span:first-child { opacity: 0; }
 

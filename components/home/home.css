@@ -225,21 +225,7 @@ html:has([data-home]) {
   & .step h3 { font-size: clamp(1.35rem, 2.2vw, 2rem); }
   & .step p { max-width: 24rem; margin-top: 12px; color: #55555c; }
 
-  /* Contact: the words are the picture */
   & .scene-contact .pin { padding: clamp(96px, 13vw, 184px) var(--pad); overflow: clip; }
-  & .contact-inner { position: relative; z-index: 2; }
-  & .huge {
-    position: relative;
-    display: block;
-    width: fit-content;
-    font-size: clamp(4rem, 17.5vw, 15.5rem);
-    letter-spacing: -.05em;
-    line-height: .95;
-    white-space: nowrap;
-  }
-  & .huge:is(:hover, :active) { color: var(--accent); }
-  & .contact-row { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px 48px; margin-top: clamp(28px, 5vh, 56px); }
-  & .contact-row p { max-width: 28rem; overflow-wrap: anywhere; }
 }
 .dark [data-home] { --dim: #8b8b95; }
 
