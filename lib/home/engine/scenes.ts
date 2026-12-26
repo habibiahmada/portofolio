@@ -1,4 +1,6 @@
-import { clamp, ease, INTRO, mix, ringSpot, rnd, shelf, span, TURN, type SceneId, type View } from "../timeline";
+import {
+  clamp, ease, INTRO, mix, ringSpot, rnd, shelf, span, TURN, type SceneId, type View,
+} from "../timeline";
 import { drawArt, forgetArt } from "./art";
 import type { Life } from "./faces";
 import { sliceImage, sliceText, tear } from "./tear";
@@ -17,12 +19,22 @@ const fade = (el: HTMLElement, v: number) => { el.style.opacity = String(v); };
 const unmark = (root: Element, ...names: string[]) =>
   names.forEach((name) => all(root, `.${name}`).forEach((el) => el.classList.remove(name)));
 
+/** Text beside a picture. It comes from (x, y) and can be clicked once it is mostly there. */
+function speak(el: HTMLElement, v: number, x: number, y = 0) {
+  fade(el, v);
+  el.style.transform = move(x * (1 - ease(v)), y * (1 - ease(v)));
+  el.classList.toggle("on", v > 0.6);
+}
 type Spot = { x: number; y: number; w: number };
 /** Centre and width of an element inside its pinned screen. */
 function restingSpot(el: Element, section: Element): Spot {
   const a = one(section, ".pin").getBoundingClientRect(), b = el.getBoundingClientRect();
   return { x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2, w: b.width };
 }
+/** From big and centred (move 0) to its place beside the text (move 1). */
+const shrink = (spot: Spot, { W, H }: View, big: number, moved: number) =>
+  `${move(mix(W / 2 - spot.x, 0, moved), mix(H / 2 + 28 - spot.y, 0, moved))} scale(${mix(big, 1, moved)})`;
+
 type Actor = (section: HTMLElement, stage: Stage) => SceneActor;
 
 const hero: Actor = (section, { life }) => {
@@ -235,6 +247,90 @@ const story: Actor = (section) => {
   };
 };
 
+/** Red columns rise. One piece of news at a time: the photo, then it tears away and the award replaces it. */
+const press: Actor = (section) => {
+  const columns = all(section, ".columns i"), says = all(section, ".say");
+  const [photo, award] = all(section, ".shown").map((el) => sliceImage(el, 14, true));
+  let view: View, spot: Spot;
+  return {
+    measure(next) {
+      view = next;
+      spot = restingSpot(photo.el, section);
+    },
+    draw(e, t) {
+      const { W, H, C, small } = view;
+      columns.forEach((column, i) => { column.style.transform = `translate3d(0,${(1 - ease(span(e, i * 0.05, 0.6 + i * 0.05))) * 101}%,0)`; });
+      const whole = ease(span(t, 0, 0.16)), moved = ease(span(t, 0.2, 0.34));
+      const leave = span(t, 0.54, 0.66), come = ease(span(t, 0.6, 0.76));
+      const big = Math.min(small ? W * 0.94 : C * 0.86, (H - 110) * 0.94 * 1.905) / spot.w;
+      photo.el.style.transform = shrink(spot, view, big, moved);
+      tear(photo, Math.max(1 - whole, leave), 8, spot.w * 0.6);
+      fade(photo.el, span(e, 0.7, 0.95) * (1 - span(leave, 0.5, 1)));
+      speak(says[0], span(t, 0.3, 0.4) * (1 - span(leave, 0, 0.6)), 50);
+      tear(award, 1 - come, 23, spot.w * 0.6);
+      fade(award.el, span(t, 0.6, 0.66));
+      speak(says[1], span(t, 0.72, 0.84), -50);
+    },
+    destroy() {
+      photo.destroy();
+      award.destroy();
+      unmark(section, "on");
+    },
+  };
+};
+
+/** A hexagon, the shape of the badge, opens through the red. */
+const certified: Actor = (section) => {
+  const iris = one(section, ".iris"), say = one(section, ".say"), seal = sliceImage(one(section, ".seal"), 16, false);
+  let view: View, spot: Spot;
+  return {
+    measure(next) {
+      view = next;
+      spot = restingSpot(seal.el, section);
+    },
+    draw(e, t) {
+      const { W, H } = view, r = Math.hypot(W, H) * 0.6 * ease(span(e, 0, 0.9)), s = r * 0.866;
+      const corners = [[0, -r], [s, -r / 2], [s, r / 2], [0, r], [-s, r / 2], [-s, -r / 2]];
+      iris.style.clipPath = `polygon(${corners.map(([x, y]) => `${W / 2 + x}px ${H / 2 + y}px`).join(",")})`;
+      seal.el.style.transform = shrink(spot, view, Math.min(W * 0.8, H * 0.62) / spot.w, ease(span(t, 0.4, 0.65)));
+      tear(seal, 1 - ease(span(e * 0.35 + t, 0.2, 0.72)), 41, spot.w * 1.1);
+      fade(seal.el, span(e, 0.45, 0.7));
+      speak(say, span(t, 0.58, 0.78), 0, 40);
+    },
+    destroy() {
+      seal.destroy();
+      unmark(section, "on");
+    },
+  };
+};
+
+/** The page turns sideways: scrolling down walks along the line from brief to launch. */
+const process: Actor = (section) => {
+  const panel = one(section, ".panel"), track = one(section, ".track"), walked = one(section, ".walk i");
+  const list = one(section, ".steps"), steps = all(section, ".step"), arts = all<SVGSVGElement>(section, ".art");
+  const last = steps.length - 1;
+  let slide = 0;
+  return {
+    measure({ W }) {
+      slide = Math.max(0, list.offsetWidth - W);
+      arts.forEach(forgetArt);
+    },
+    draw(e, t) {
+      const go = span(t, 0.16, 0.92), active = Math.round(go * last);
+      panel.style.transform = `translate3d(${(1 - ease(e)) * 100}%,0,0)`;
+      track.style.transform = move(-slide * go, 0);
+      walked.style.transform = `scaleX(${mix(0.02, 1, go)})`;
+      steps.forEach((step, i) => step.classList.toggle("lit", i === active));
+      // Each picture finishes as its step reaches the middle of the walk.
+      arts.forEach((art, i) => drawArt(art, i ? span(go, (i - 0.8) / last, i / last) : span(e * 0.5 + t * 6, 0.35, 1)));
+    },
+    destroy() {
+      unmark(section, "lit");
+      arts.forEach(forgetArt);
+    },
+  };
+};
+
 const contact: Actor = (section, { life }) => {
   const pin = one(section, ".pin"), row = one(section, ".contact-row"), net = one<HTMLCanvasElement>(section, ".net");
   const words = one(section, ".huge"), target = sliceText(words, 9);
@@ -253,5 +349,5 @@ const contact: Actor = (section, { life }) => {
 
 /** A scene without an actor would simply stay pinned. */
 export const ACTORS: Partial<Record<SceneId, Actor>> = {
-  hero, teams, work, "open-source": openSource, story, contact,
+  hero, teams, work, "open-source": openSource, story, press, certified, process, contact,
 };

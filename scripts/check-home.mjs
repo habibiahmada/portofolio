@@ -656,6 +656,51 @@ const suites = {
     check("middle scrolling back gives the same picture", (await difference(page, down, up)) < 0.0005, await difference(page, down, up));
     await page.done();
   },
+
+  async end() {
+    await each([[DESKTOP, "light"], [PHONE, "dark"], [[1024, 600], "dark"], [[375, 640], "light"]], async ([size, scheme]) => {
+      const page = await openHome({ size, scheme }), at = `end ${tag(size, scheme)}`;
+      for (const [i, t] of [[0, 0.46], [1, 0.92]]) {
+        await goTo(page, "press", t);
+        const hits = [];
+        for (const button of await page.locator("#press .btn").all()) hits.push(await reachable(button));
+        check(`${at} press ${i + 1} button only`, hits[i] && !hits[1 - i], hits);
+        const colours = await page.evaluate((i) => [getComputedStyle(document.querySelectorAll("#press .say h2")[i]).color, getComputedStyle(document.querySelector("#press .pin")).backgroundColor], i);
+        check(`${at} press ${i + 1} colours`, colours.join() === "rgb(255, 255, 255),rgb(220, 38, 38)", colours);
+      }
+      await goTo(page, "certified", 0.95);
+      const seal = await page.evaluate(() => [".seal", ".say h2", ".say p", ".btn"].filter((s) => {
+        const el = document.querySelector(`#certified ${s}`), r = el.getBoundingClientRect();
+        return !(r.top >= 64 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && +getComputedStyle(el.closest(".seal, .say")).opacity > 0.98);
+      }));
+      check(`${at} certificate is complete`, !seal.length && await reachable(page.locator("#certified .btn")), seal);
+      for (let i = 0; i < 4; i++) {
+        await goTo(page, "process", i === 3 ? 0.97 : 0.16 + (0.76 * i) / 3);
+        const step = await page.locator(".step").nth(i).evaluate((el) => {
+          const strokes = [...el.querySelectorAll("[pathLength]")];
+          const inside = (n) => { const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1 && b.top >= 64 && b.bottom <= innerHeight; };
+          return { lit: el.classList.contains("lit"), alone: document.querySelectorAll(".step.lit").length === 1, title: inside(el.querySelector("h3")), text: inside(el.querySelector("p")), drawn: strokes.every((s) => parseFloat(getComputedStyle(s).strokeDashoffset) === 0) };
+        });
+        check(`${at} step ${i + 1}`, Object.values(step).every(Boolean), step);
+      }
+      // Halfway into a scene the previous one must still be there: no blank screen in between.
+      for (const id of SCENES.slice(3)) {
+        await goTo(page, id, 0.5, "enter");
+        const shot = await page.screenshot({ clip: { x: 0, y: 66, width: size[0], height: size[1] - 66 } });
+        const main = await page.evaluate(async (data) => {
+          const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+          const ctx = Object.assign(document.createElement("canvas"), { width: 96, height: 60 }).getContext("2d");
+          ctx.drawImage(img, 0, 0, 96, 60);
+          const d = ctx.getImageData(0, 0, 96, 60).data, seen = {};
+          for (let i = 0; i < d.length; i += 4) { const k = [d[i], d[i + 1], d[i + 2]].map((v) => v >> 3).join(); seen[k] = (seen[k] ?? 0) + 1; }
+          return Math.max(...Object.values(seen)) / (96 * 60);
+        }, shot.toString("base64"));
+        check(`${at} halfway into ${id} is not blank`, main < 0.97, main);
+      }
+      check(`${at} no errors`, !page.errors.length, page.errors);
+      await page.done();
+    });
+  },
 };
 
 const wanted = process.argv.slice(2);

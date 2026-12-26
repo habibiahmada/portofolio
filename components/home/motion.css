@@ -235,6 +235,51 @@ html[data-home-motion] [data-home] {
   & .here .chapter.on .words { pointer-events: auto; }
   & .chapter > * { will-change: transform; }
 
+  /* Press */
+  & .columns i { top: 0; bottom: 0; width: calc(100% / 7 + 1px); background: var(--accent-solid); }
+  & .beat { position: absolute; inset: 64px var(--pad) 0; margin: 0; pointer-events: none; }
+  & .here .say.on { pointer-events: auto; }
+  & :is(.shown, .seal, .say) { will-change: transform; }
+  & .flip .shown { justify-self: end; width: min(100%, calc((100dvh - 150px) * 1.445)); }
+
+  /* Certificate */
+  & .certified-inner { position: absolute; inset: 64px var(--pad) 0; align-content: center; pointer-events: none; }
+  & .iris { background: var(--page); }
+
+  /* Process: a sheet that walks sideways */
+  & .panel {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: clamp(16px, 4vh, 40px);
+    padding: 64px 0 0;
+    will-change: transform;
+  }
+  & .scene-process h2 { margin: 0; padding: 0 var(--pad); font-size: clamp(1.6rem, 2.5vw, 2.2rem); }
+  & .track {
+    --shot: max(16rem, min(34vw, 29rem, (100dvh - 390px) * 1.6));
+    position: relative;
+    width: max-content;
+    will-change: transform;
+  }
+  & .shot { width: var(--shot); margin-bottom: 52px; }
+  & .steps { display: flex; width: max-content; padding: 0 var(--pad); }
+  & .step { width: calc(var(--shot) + 72px); padding-right: 72px; color: #66666c; transition: color .25s; }
+  & .step p { color: inherit; }
+  & .step.lit { color: #111111; }
+  & .walk {
+    position: absolute;
+    top: calc(var(--shot) * .625 + 24px);
+    right: 0;
+    left: var(--pad);
+    display: block;
+    height: 2px;
+    background: #bdbdc6;
+  }
+  & .walk i { display: block; height: 100%; background: var(--accent-solid); transform-origin: left; }
+
   /* Contact */
   & .contact-inner { position: absolute; inset: 64px var(--pad) 0; display: grid; align-content: center; }
   & .huge > .slices i { inset: 0; font-style: normal; }
