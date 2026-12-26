@@ -548,7 +548,7 @@ const suites = {
 
   async work() {
     const project = (n) => (2.3 + n + 0.3) / 8.3;
-    await each([[DESKTOP, "dark"], [[1024, 600], "light"], [PHONE, "light"], [[768, 1024], "dark"]], async ([size, scheme]) => {
+    await each([[DESKTOP, "dark"], [[1024, 600], "light"], [PHONE, "light"], [[768, 1024], "dark"], [[360, 640], "dark"], [[360, 600], "light"]], async ([size, scheme]) => {
       const page = await openHome({ size, scheme }), at = `work ${tag(size, scheme)}`;
       for (let i = 0; i < 6; i++) {
         const card = page.locator(".project").nth(i);
@@ -560,7 +560,7 @@ const suites = {
         }
         const text = await card.evaluate((el) => {
           const nav = document.querySelector(".stage-nav").getBoundingClientRect().top;
-          return [...el.querySelectorAll("h3, .result, .story-text, .links")].every((n) => { const r = n.getBoundingClientRect(); return r.top >= 64 && r.bottom <= nav + 1; })
+          return [...el.querySelectorAll(".media, h3, .result, .story-text, .links")].every((n) => { const r = n.getBoundingClientRect(); return r.top >= 64 && r.bottom <= nav + 1; })
             && +getComputedStyle(el.querySelector(".info")).opacity > 0.98;
         });
         check(`${at} project ${i + 1} text fits`, text);
