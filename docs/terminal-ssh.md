@@ -52,6 +52,6 @@ SSH shares the EC2 instance with the Telegram agent hub. The instance may be sto
 
 ## Website integration
 
-- Hero copy: `components/sections/hero.tsx`
+- Hero copy: `components/home/hero.tsx`
 - Floating widget: `components/ui/terminal-shell-widget.tsx`
 - Loaded on all public pages via `app/(public)/layout.tsx`
