@@ -1,20 +1,27 @@
 import type { Metadata } from 'next'
-import { HeroSection } from '@/components/sections/hero'
-import { Projects } from '@/components/sections/projects'
-import { Companies } from '@/components/sections/companies'
-import { HomeBelowFold } from '@/components/sections/home-below-fold'
-import { Press } from '@/components/sections/press'
-import { OpenSource } from '@/components/sections/open-source'
-import { Process } from '@/components/sections/process'
-import { CertificationBadge } from '@/components/sections/certification-badge'
+import { Certified } from '@/components/home/certified'
+import { Contact } from '@/components/home/contact'
+import { Hero } from '@/components/home/hero'
+import { HomeMotion } from '@/components/home/home-motion'
+import { Press } from '@/components/home/press'
+import { Process } from '@/components/home/process'
+import { Story } from '@/components/home/story'
+import { Teams } from '@/components/home/teams'
+import { Tools } from '@/components/home/tools'
+import { Work } from '@/components/home/work'
 import { getCompanies } from '@/lib/data/companies'
 import {
   FEATURED_PROJECT_IDS,
   getFeaturedProjects,
 } from '@/lib/data/projects'
+import { homeProjects, homeTeams, homeTools } from '@/lib/data/home'
+import { OPEN_SOURCE_PROJECTS } from '@/lib/data/open-source'
+import { buildScenes, sceneVars, type SceneId } from '@/lib/home/timeline'
 import { pageMetadata, SITE_COPY } from '@/lib/site-metadata'
 import { Analytics } from '@vercel/analytics/react'
 import { PageTransition } from '@/components/page-transition'
+import '@/components/home/home.css'
+import '@/components/home/motion.css'
 
 const base = pageMetadata({
   title: SITE_COPY.defaultTitle,
@@ -39,25 +46,28 @@ export default async function Home() {
     getCompanies(),
     getFeaturedProjects([...FEATURED_PROJECT_IDS]),
   ])
+  const teams = homeTeams(companies)
+  const projects = homeProjects(featuredProjects)
+  const tools = homeTools(OPEN_SOURCE_PROJECTS)
+
+  const specs = buildScenes({ companies: teams.length, projects: projects.length, tools: tools.length })
+  const scene = (id: SceneId) => ({ id, vars: sceneVars(specs, specs.findIndex((s) => s.id === id)) })
 
   return (
     <PageTransition>
-    <main className="w-full overflow-x-hidden">
-      <Analytics />
-      <HeroSection />
-      <Companies initialData={companies} />
-      <Projects initialData={featuredProjects} />
-      <OpenSource />
-      <HomeBelowFold
-        beforeCta={
-          <>
-            <Press />
-            <Process />
-            <CertificationBadge />
-          </>
-        }
-      />
-    </main>
+      <main data-home>
+        <HomeMotion specs={specs} />
+        <Analytics />
+        <Hero {...scene('hero')} />
+        {teams.length > 0 && <Teams {...scene('teams')} teams={teams} />}
+        {projects.length > 0 && <Work {...scene('work')} projects={projects} />}
+        {tools.length > 0 && <Tools {...scene('open-source')} tools={tools} />}
+        <Story {...scene('story')} />
+        <Press {...scene('press')} />
+        <Certified {...scene('certified')} />
+        <Process {...scene('process')} />
+        <Contact {...scene('contact')} />
+      </main>
     </PageTransition>
   )
 }

@@ -1,260 +1,105 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AnimatedThemeToggle } from "@/components/ui/animated-theme-toggle";
 import { usePathname } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { AnimatedThemeToggle } from "@/components/ui/animated-theme-toggle";
+import { ControlIcon } from "@/components/ui/control-icon";
+import { homeStore, useHome } from "@/lib/home/store";
+import "./navigation.css";
 
-function ThemeToggle() {
-  return <AnimatedThemeToggle />;
-}
-
-const NAV_LINKS = [
-  { label: "Home", href: "/" },
-  { label: "About", href: "/about" },
+const PAGES = [
   { label: "Work", href: "/projects" },
-  { label: "Blog", href: "/blog" },
+  { label: "About", href: "/about" },
   { label: "Services", href: "/services" },
+  { label: "Blog", href: "/blog" },
 ] as const;
 
-function linkActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+/** Scenes of the home page. Plain anchors: the home's scroll engine handles them. */
+const HOME_SECTIONS = [
+  { label: "Work", href: "#work" },
+  { label: "Open source", href: "#open-source" },
+  { label: "My story", href: "#story" },
+  { label: "Press", href: "#press" },
+  { label: "Process", href: "#process" },
+] as const;
+
+const CV_URL = "/data/cv/cv-habibi.pdf";
+
+function closeMenu(event: React.MouseEvent<HTMLElement>) {
+  if ((event.target as Element).closest("a, button")) event.currentTarget.hidePopover?.();
 }
 
+/** The ruled bar on every public page. Its links move into the menu at 820px and below. */
 export function Navbar() {
-  const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    const onResize = () => {
-      if (window.innerWidth >= 768) setMobileOpen(false);
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [mobileOpen]);
+  const home = useHome();
+  const isHome = pathname === "/";
+  const current = (href: string) =>
+    pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined;
 
   return (
     <>
-      <header
-        role="banner"
-        className={`
-          fixed top-0 left-0 right-0 w-full z-50
-          transition-all duration-500 ease-out
-          ${
-            scrolled
-              ? "bg-white/60 dark:bg-zinc-950/70 backdrop-blur-2xl backdrop-saturate-150 shadow-lg shadow-black/5 dark:shadow-black/40"
-              : "bg-white/30 dark:bg-zinc-950/30 backdrop-blur-lg"
-          }
-        `}
-      >
-        <div
-          className={`absolute bottom-0 left-0 right-0 h-px transition-opacity duration-500 ${
-            scrolled ? "bg-black/10 dark:bg-white/10" : "bg-transparent"
-          }`}
-          aria-hidden="true"
-        />
+      {isHome && <a className="skip-link" href="#hero">Skip to content</a>}
 
-        <nav
-          role="navigation"
-          aria-label="Main navigation"
-          className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 md:px-8 lg:px-12 h-18 flex items-center justify-between"
-        >
-          <motion.div
-            initial={{ opacity: 0, x: -16 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.4, ease: "easeOut" }}
-          >
-            <Link
-              href="/"
-              aria-label="habibiahmada, home"
-              className="relative text-lg md:text-xl font-black tracking-tight text-foreground select-none"
-            >
-              habibiahmada
-              <span className="text-brand">.</span>
-            </Link>
-          </motion.div>
-
-          <ul className="hidden md:flex items-center gap-1" role="list">
-            {NAV_LINKS.map((link, i) => {
-              const active = linkActive(pathname, link.href);
-              return (
-                <motion.li
-                  key={link.href}
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.35,
-                    delay: 0.1 + i * 0.06,
-                    ease: "easeOut",
-                  }}
-                  className="nav-link-wrapper"
-                >
-                  <Link
-                    href={link.href}
-                    data-text={link.label}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "block px-3 py-1.5 text-xs font-mono font-bold uppercase tracking-[0.18em] nav-link",
-                      active
-                        ? "text-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {link.label}
-                  </Link>
-                </motion.li>
-              );
-            })}
-          </ul>
-
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <motion.a
-              href="mailto:contact@habibiahmada.dev"
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.4, delay: 0.4, ease: "easeOut" }}
-              className="hidden md:inline-flex items-center justify-center px-5 py-2 text-xs font-mono font-bold uppercase tracking-[0.15em] rounded-full bg-zinc-950 dark:bg-zinc-50 text-white dark:text-zinc-950 shadow-md hover:bg-brand hover:text-white dark:hover:text-zinc-950 hover:shadow-lg hover:shadow-brand/10 transition-all duration-300 hover:scale-[1.04] active:scale-[0.96]"
-            >
-              Let&apos;s Talk
-            </motion.a>
-
-            <button
-              onClick={() => setMobileOpen((v) => !v)}
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
-              aria-expanded={mobileOpen}
-              aria-controls="mobile-menu"
-              className={`
-                md:hidden relative w-11 h-11 flex items-center justify-center
-                rounded-xl border transition-all duration-300
-                ${
-                  mobileOpen
-                    ? "border-brand/30 bg-brand/10"
-                    : "border-black/10 dark:border-white/10 hover:border-black/30 dark:hover:border-white/30"
-                }
-              `}
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                {mobileOpen ? (
-                  <motion.span
-                    key="x"
-                    initial={{ rotate: -90, scale: 0.5, opacity: 0 }}
-                    animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                    exit={{ rotate: 90, scale: 0.5, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="absolute"
-                  >
-                    <X size={15} strokeWidth={1.75} className="text-brand" />
-                  </motion.span>
-                ) : (
-                  <motion.span
-                    key="menu"
-                    initial={{ rotate: 90, scale: 0.5, opacity: 0 }}
-                    animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                    exit={{ rotate: -90, scale: 0.5, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="absolute text-foreground/70"
-                  >
-                    <Menu size={15} strokeWidth={1.75} />
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </button>
-          </div>
-        </nav>
-
-        <AnimatePresence>
-          {mobileOpen && (
-            <motion.div
-              id="mobile-menu"
-              role="navigation"
-              aria-label="Mobile navigation"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.35, ease: [0.215, 0.61, 0.355, 1] }}
-              className="md:hidden overflow-hidden relative z-20"
-            >
-              <div className="px-6 py-8 space-y-1">
-                {NAV_LINKS.map((link, i) => {
-                  const active = linkActive(pathname, link.href);
-                  return (
-                    <motion.div
-                      key={link.href}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{
-                        delay: i * 0.07,
-                        duration: 0.4,
-                        ease: [0.215, 0.61, 0.355, 1],
-                      }}
-                    >
-                      <Link
-                        href={link.href}
-                        onClick={() => setMobileOpen(false)}
-                        data-text={link.label}
-                        aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "block px-4 py-3 text-base font-mono font-bold uppercase tracking-[0.2em] nav-link",
-                          active ? "text-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        <span className="flex items-center">
-                          <span>{link.label}</span>
-                        </span>
-                      </Link>
-                    </motion.div>
-                  );
-                })}
-
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    delay: NAV_LINKS.length * 0.07,
-                    duration: 0.4,
-                    ease: [0.215, 0.61, 0.355, 1],
-                  }}
-                  className="pt-4"
-                >
-                  <a
-                    href="mailto:contact@habibiahmada.dev"
-                    className="flex w-full items-center justify-center py-3 text-sm font-mono font-bold uppercase tracking-[0.2em] rounded-full bg-zinc-950 dark:bg-zinc-50 text-white dark:text-zinc-950 text-center shadow-lg active:scale-[0.98] transition-all duration-300"
-                  >
-                    Let&apos;s Talk
-                  </a>
-                </motion.div>
-              </div>
-            </motion.div>
+      <header role="banner" className="site-bar">
+        <div className="site-bar-row">
+          {isHome ? (
+            <a className="site-logo" href="#hero" aria-label="habibiahmada, home">habibiahmada<span>.</span></a>
+          ) : (
+            <Link className="site-logo" href="/" aria-label="habibiahmada, home">habibiahmada<span>.</span></Link>
           )}
-        </AnimatePresence>
+
+          <nav aria-label="Main navigation">
+            {PAGES.map(({ label, href }) =>
+              isHome && href === "/projects" ? (
+                <a key={href} className="site-cell" href="#work" aria-current={home.scene === "work" || undefined}>{label}</a>
+              ) : (
+                <Link key={href} className="site-cell" href={href} aria-current={current(href)}>{label}</Link>
+              ),
+            )}
+            <AnimatedThemeToggle variant="cell" />
+            <button type="button" className="menu-button" popoverTarget="site-menu">Menu</button>
+
+            <div id="site-menu" popover="auto" onClick={closeMenu}>
+              <ul>
+                {isHome
+                  ? HOME_SECTIONS.map(({ label, href }) => <li key={href}><a href={href}>{label}</a></li>)
+                  : <li><Link href="/">Home</Link></li>}
+                {PAGES.filter(({ href }) => !(isHome && href === "/projects")).map(({ label, href }) => (
+                  <li key={href}><Link href={href} aria-current={current(href)}>{label}</Link></li>
+                ))}
+                {isHome && <li><a href={CV_URL} target="_blank" rel="noopener">CV</a></li>}
+              </ul>
+              <div className="menu-tools">
+                <AnimatedThemeToggle variant="row" />
+                {home.active && !home.forced && (
+                  <>
+                    {home.motion && (
+                      <button type="button" onClick={() => homeStore.handlers?.toggleCalm()}>
+                        <ControlIcon name={home.calm ? "play" : "pause"} />
+                        <span>{home.calm ? "Play motion" : "Pause motion"}</span>
+                      </button>
+                    )}
+                    <button type="button" onClick={() => homeStore.handlers?.togglePlain()}>
+                      <ControlIcon name={home.plain ? "bands" : "list"} />
+                      <span>{home.plain ? "Turn animation on" : "Show as a plain page"}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {isHome ? (
+              <a className="site-contact" href="#contact">Contact</a>
+            ) : (
+              <Link className="site-contact" href="/#contact">Contact</Link>
+            )}
+          </nav>
+        </div>
+        {isHome && <div className="read-progress" aria-hidden="true"><i /></div>}
       </header>
 
-      <div className="h-18" aria-hidden="true" />
+      {!isHome && <div className="h-16" aria-hidden="true" />}
     </>
   );
 }

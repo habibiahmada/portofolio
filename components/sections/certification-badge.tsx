@@ -1,9 +1,8 @@
 import Image from "next/image";
-import { PageShell } from "@/components/ui/page-shell";
 import { cn } from "@/lib/utils";
 
 /** Credly badge for AWS Certified AI Practitioner (AIF-C01, issued 28 Nov 2026). */
-const BADGE_ID = "59028078-e38e-46c2-972c-cc07b3488267";
+export const AWS_BADGE_URL = "https://www.credly.com/badges/59028078-e38e-46c2-972c-cc07b3488267";
 
 /**
  * The verified badge image, linked to Credly's public verification page.
@@ -21,7 +20,7 @@ export function AwsBadgeLink({
 }) {
   return (
     <a
-      href={`https://www.credly.com/badges/${BADGE_ID}`}
+      href={AWS_BADGE_URL}
       target="_blank"
       rel="noopener noreferrer"
       className="block shrink-0 rounded-2xl motion-safe:transition-transform motion-safe:duration-300 motion-safe:hover:scale-[1.04] active:scale-[0.98]"
@@ -37,24 +36,5 @@ export function AwsBadgeLink({
       />
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
-  );
-}
-
-/** Home page: only the badge, centered under the Process section. */
-export function CertificationBadge() {
-  return (
-    <section
-      aria-label="AWS Certified AI Practitioner badge"
-      className="w-full pb-16 md:pb-24"
-    >
-      <PageShell wide>
-        <div className="flex justify-center">
-          <AwsBadgeLink
-            className="w-48 sm:w-56 md:w-64"
-            sizes="(min-width: 768px) 256px, (min-width: 640px) 224px, 192px"
-          />
-        </div>
-      </PageShell>
-    </section>
   );
 }
