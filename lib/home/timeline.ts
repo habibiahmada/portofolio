@@ -74,7 +74,7 @@ export const yAt = (box: SceneBox, t: number) => box.top + box.enterPx + t * box
 /**
  * When a control receives focus: the stretch of the scene in which it is visible,
  * and where to go if the reader is outside that stretch.
- * "control" is something visible during the whole scene: the project index, a tool's spine.
+ * "control" is something visible during the whole scene: the project index, a folder's tab.
  */
 export function focusWindow(
   id: SceneId,
@@ -91,7 +91,7 @@ export function focusWindow(
     }
     case "open-source":
       if (kind === "control") return { from: 0, to: 1, go: 0.04 };
-      return { from: (i + (i ? 0.2 : 0)) / n, to: (i + 0.75) / n, go: (i + 0.45) / n };
+      return { from: (i + (i ? 0.2 : 0)) / n, to: (i + 0.6) / n, go: (i + 0.45) / n };
     case "story": // its links sit in the last chapter
       return { from: 0.82, to: 1, go: 0.92 };
     case "press":
@@ -123,10 +123,4 @@ export function ringSpot(i: number, n: number, { W, H, C, small }: View, join: n
     x: cx + column * W * step * far,
     y: cy + row * H * (0.24 + (Math.abs(column) < 0.5 ? 0.07 : 0)) * far,
   };
-}
-
-/** Sizes on the open source shelf: a closed tool shows only its spine, the open one gets the rest. */
-export function shelf(length: number, count: number, small: boolean): { spine: number; body: number } {
-  const spine = small ? 48 : 76;
-  return { spine, body: length - spine * count };
 }

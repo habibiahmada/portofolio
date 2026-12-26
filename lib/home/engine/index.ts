@@ -12,7 +12,7 @@ const BAR = 64; // height of the navbar
 /** Inline styles the engine writes. React's own ones (`top`, `left`, `color`, the scene lengths) stay. */
 const WRITTEN = [
   "transform", "translate", "opacity", "visibility", "z-index", "background-color", "pointer-events",
-  "clip-path", "stroke-dashoffset", "width", "height", "--line", "--spine", "--body",
+  "clip-path", "stroke-dashoffset", "width", "height", "--line",
 ];
 
 // Private mode can refuse storage. The choice then lasts until the site is loaded again.
@@ -199,7 +199,7 @@ export function createEngine(root: HTMLElement, specs: SceneSpec[]): { destroy()
     if (!target || !s) return;
     event.preventDefault();
     touched = true;
-    if (target !== s.el) { // a tool on the shelf
+    if (target !== s.el) { // a folder in the stack
       const tools = [...s.el.querySelectorAll(".tool")];
       scroller.glide(yAt(s.box, (tools.indexOf(target) + 0.45) / tools.length));
       return;
@@ -218,7 +218,7 @@ export function createEngine(root: HTMLElement, specs: SceneSpec[]): { destroy()
     const s = scenes.find(({ el }) => target instanceof Element && el.contains(target));
     if (!motion || !s || !(target instanceof Element) || target === s.el) return;
     const items = [...s.el.querySelectorAll(".project, .tool, .beat")], index = items.findIndex((el) => el.contains(target));
-    const kind = index < 0 || target.matches(".spine") ? "control" : "item";
+    const kind = index < 0 || target.matches(".tab") ? "control" : "item";
     const { from, to, go } = focusWindow(s.id, { index, count: items.length, kind });
     if (window.scrollY < yAt(s.box, from) - 2 || window.scrollY > yAt(s.box, to) + 2) jump(yAt(s.box, go));
   }, { signal });

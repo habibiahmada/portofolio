@@ -169,7 +169,7 @@ html[data-home-motion] [data-home] {
   & .jump button[aria-current="true"] { background: var(--ink); color: var(--on-ink); font-weight: 600; }
   & .jump .num { display: none; }
 
-  /* Open source: spines on a shelf, one pulled open */
+  /* Open source: a stack of folders, the next one slides up over the last */
   & .strips i { right: 0; left: 0; height: calc(100% / 9 + 1px); background: var(--sheet); }
   & .tools-inner {
     position: absolute;
@@ -180,41 +180,51 @@ html[data-home-motion] [data-home] {
     padding: clamp(24px, 5vh, 56px) 0;
   }
   & .tools-head { margin: 0; }
-  & .shelf {
-    display: flex;
-    height: min(100%, calc((var(--body, 800px) - 56px) / 1.905 + 190px));
-    min-height: 0;
-    overflow: clip;
-    border: 1px solid #111111;
-    border-radius: var(--round);
-  }
-  & .tool { position: relative; flex: none; width: var(--spine); overflow: clip; border-right: 1px solid #111111; }
-  & .tool:last-child { border: 0; }
-  & .tool h3 { position: absolute; z-index: 1; inset: 0 auto 0 0; width: var(--spine); margin: 0; }
-  & .spine {
+  & .folders { --tab: 52px; position: relative; display: flex; align-items: start; height: 100%; min-height: 0; overflow: clip; border-radius: 0 0 var(--round) var(--round); }
+  & .tool { flex: 1 1 auto; min-width: 0; }
+  & .tool h3 { height: var(--tab); margin: 0; font-size: 1.1rem; }
+  & .tab {
     display: flex;
     align-items: center;
     width: 100%;
     height: 100%;
-    padding: 22px 0;
+    padding: 0 20px;
+    border: 1px solid #111111;
+    border-left-width: 0;
+    border-radius: var(--round-small) var(--round-small) 0 0;
+    background: #dcdce1;
     transition: background-color .2s, color .2s;
-    writing-mode: vertical-rl;
   }
-  & .spine:hover { background: #dcdce1; color: #111111; }
-  & .spine:focus-visible { outline-offset: -5px; }
-  & .active .spine { background: #111111; color: #f7f7f8; animation: jolt .22s steps(3); }
+  & .tool:first-child .tab { border-left-width: 1px; }
+  & .tab:hover { background: #c9c9d0; color: #111111; }
+  & .tab:focus-visible { outline-offset: -5px; }
+  & .active .tab { background: #111111; color: #f7f7f8; animation: jolt .22s steps(3); }
+  /* The panel has the colour of the open tab, so both read as one folder and the preview stands out. */
   & .card {
+    --focus: #ff6b6b;
     position: absolute;
-    inset: 0 auto 0 var(--spine);
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 18px 24px;
-    width: var(--body);
+    inset: var(--tab) 0 0;
+    grid-template: minmax(0, 1fr) auto / min(68%, 100% - 356px) minmax(0, 1fr);
+    gap: 0;
     max-width: none;
-    padding: clamp(16px, 3vh, 28px);
+    overflow: clip;
+    border-radius: 0 0 var(--round) var(--round);
+    background: #111111;
+    box-shadow: 0 -1px #6a6a74; /* the edge you see while it slides over the last folder */
+    color: #f7f7f8;
+    transform-origin: 50% 0;
   }
-  & .card img { grid-column: 1 / -1; align-self: start; width: auto; max-width: 100%; max-height: 100%; }
-  & .card .links { justify-content: end; max-width: 23rem; }
+  & .preview { grid-row: 1 / -1; align-self: center; overflow: clip; }
+  & .card img { border-radius: 0; }
+  & .card-text { padding: clamp(18px, 3.4vh, 32px) 28px 0; }
+  & .card .does { margin: 10px 0 14px; font-size: clamp(1.25rem, 1.9vw, 1.7rem); font-weight: 600; line-height: 1.25; text-wrap: balance; }
+  & .card .kind { color: #ff6b6b; }
+  & .card .facts { color: #b9b9c2; }
+  & .card .links { padding: 16px 28px clamp(18px, 3.4vh, 32px); }
+  & .card .btn { border-color: #f7f7f8; background: #f7f7f8; color: #111111; }
+  & .card .btn.hollow { border-color: #85858f; background: transparent; color: #f7f7f8; }
+  & .card .btn:hover { border-color: #ff6b6b; background: #ff6b6b; color: #111111; }
+  & .card .btn.hollow:hover { background: transparent; color: #ff6b6b; }
 
   /* Story: a reel of years and a reel of pictures */
   & .jaws i { right: 0; left: 0; height: calc(50% + 1px); background: var(--page); }
@@ -324,20 +334,20 @@ html[data-home-motion]:not(.dark) [data-home] .media {
     & .info { gap: 8px; }
 
     & .tools-inner { gap: 16px; padding: 20px 0; }
-    & .shelf { flex-direction: column; height: 100%; }
-    & .tool { width: auto; height: var(--spine); border: 0; border-bottom: 1px solid #111111; }
-    & .tool:last-child { border: 0; }
-    & .tool h3 { inset: 0 0 auto; width: auto; height: calc(var(--spine) - 1px); font-size: 1.15rem; }
-    & .spine { padding: 0 16px; writing-mode: horizontal-tb; }
-    & .card {
-      inset: var(--spine) 0 auto;
-      grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
-      gap: 12px;
-      width: auto;
-      height: var(--body);
-      padding: 14px 16px;
+    & .folders { --tab: 48px; }
+    & .tool { flex-basis: min-content; min-width: min-content; }
+    & .tool h3 { font-size: clamp(.66rem, 3.3vw, .85rem); line-height: 1.15; }
+    & .tab { justify-content: center; padding: 0 5px; text-align: center; }
+    & .card { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+    & .preview { grid-row: auto; }
+    & .card-text { padding: 16px 16px 0; }
+    & .card .does { margin: 6px 0 8px; font-size: clamp(1.05rem, 2.9vh, 1.4rem); }
+    & .card .links { padding: 12px 16px 16px; }
+    @media (max-height: 700px) {
+      & .tools-inner { gap: 12px; padding: 12px 0; }
+      & .card-text { padding-top: 12px; line-height: 1.45; }
+      & .card .does { margin: 4px 0 6px; }
     }
-    & .card .links { justify-content: start; max-width: none; }
 
     & .chapter { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; padding-top: 78px; }
     & .year b { font-size: min(20vw, 11vh); }

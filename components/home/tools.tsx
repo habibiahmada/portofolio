@@ -18,21 +18,23 @@ export function Tools({ tools, ...scene }: SceneProps & { tools: HomeTool[] }) {
             {COUNT_WORDS[tools.length] ?? `${tools.length} tools`} I maintain on GitHub under the MIT license.
           </p>
         </div>
-        <ul className="shelf">
+        <ul className="folders">
           {tools.map((tool) => (
             <li className="tool" id={`tool-${tool.id}`} key={tool.id}>
-              <h3><a className="spine" href={`#tool-${tool.id}`}>{tool.name}</a></h3>
+              <h3><a className="tab" href={`#tool-${tool.id}`}>{tool.name}</a></h3>
               <div className="card">
-                <Image
-                  src={tool.image}
-                  width={1200}
-                  height={630}
-                  alt={`${tool.name} preview`}
-                  sizes="(max-width: 820px) 90vw, 800px"
-                />
+                <div className="preview">
+                  <Image
+                    src={tool.image}
+                    width={1200}
+                    height={630}
+                    alt={`${tool.name} preview`}
+                    sizes="(max-width: 820px) 92vw, 790px"
+                  />
+                </div>
                 <div className="card-text">
                   <p className="kind">{tool.kind}</p>
-                  <p>{tool.text}</p>
+                  <p className="does">{tool.text}</p>
                   <p className="facts">{tool.facts}</p>
                 </div>
                 <div className="links">
