@@ -271,6 +271,9 @@ const suites = {
       const space = await page.evaluate(() => getComputedStyle(document.querySelector("#story .pin")).paddingTop);
       if (size === DESKTOP) check(`${at} spacing`, Math.abs(parseFloat(space) - 184) < 4, space);
       if (size === PHONE) check(`${at} spacing`, space === "96px", space);
+      // On a phone the portrait sits dimmed behind the text, so it must not cost a desktop-sized download.
+      const portrait = await page.evaluate(() => +new URL(document.querySelector(".portrait img").currentSrc).searchParams.get("w"));
+      check(`${at} portrait download`, size[0] <= 820 ? portrait <= (size[1] > 900 ? 640 : 384) : portrait >= 0.5 * size[1], portrait);
       if (js) await page.locator("#contact [data-copy]:visible").waitFor().catch(() => {}); // appears once React runs
       const copyButtons = await page.locator("[data-home] [data-copy]:visible").count();
       check(`${at} copy buttons`, copyButtons === (!js ? 0 : size[0] <= 520 ? 1 : 3), copyButtons);

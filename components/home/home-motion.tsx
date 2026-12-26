@@ -18,8 +18,18 @@ export function HomeMotion({ specs }: { specs: SceneSpec[] }) {
   useLayoutEffect(() => {
     const root = script.current?.closest<HTMLElement>("[data-home]");
     if (!root) return;
-    const engine = createEngine(root, plan.current);
-    return () => engine.destroy();
+    let engine: ReturnType<typeof createEngine> | undefined;
+    const start = () => { engine = createEngine(root, plan.current); };
+    // Opened at the top, nothing is waiting for the engine: give it a task of its own, so that a slow
+    // phone can answer a tap between React's work and this. Anywhere else it has to be there first.
+    const html = document.documentElement;
+    const atTop = html.hasAttribute("data-home-motion") && window.scrollY === 0 && !window.location.hash;
+    const timer = atTop ? setTimeout(start) : undefined;
+    if (!atTop) start();
+    return () => {
+      clearTimeout(timer);
+      engine?.destroy();
+    };
   }, []);
 
   return (

@@ -245,15 +245,16 @@ export function createEngine(root: HTMLElement, specs: SceneSpec[]): { destroy()
     if (back) jump(back);
     else if (linked && motion) jump(yAt(linked.box, linked.land));
   }
-  function remeasure() { // fonts and pictures changed the sizes inside a screen, not the scenes' own lengths
+  function remeasure() { // text in its real font changed the sizes inside a screen, not the scenes' own lengths
     if (signal.aborted) return;
     if (motion) measure();
     settle();
   }
   settle();
   requestAnimationFrame(() => requestAnimationFrame(settle));
-  if (document.readyState !== "complete") window.addEventListener("load", remeasure, { signal });
-  document.fonts?.ready.then(remeasure);
+  // Pictures have their sizes in the HTML, so only fonts still on their way are worth measuring again.
+  if (document.readyState !== "complete") window.addEventListener("load", settle, { signal });
+  if (document.fonts?.status === "loading") document.fonts.ready.then(remeasure);
   wake();
 
   return {

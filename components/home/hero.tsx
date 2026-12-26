@@ -13,7 +13,8 @@ export function Hero(scene: SceneProps) {
           alt=""
           preload
           fetchPriority="high"
-          sizes="min(79vh, 720px)"
+          quality={60}
+          sizes="(max-width: 820px) 40vh, min(79vh, 720px)"
         />
       </div>
       <div className="hero-copy">
