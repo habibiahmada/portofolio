@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ok, fail } from "@/lib/supabase/api-response";
-import { assertAgentBlogToken } from "@/lib/agent-blog";
+import {
+  AGENT_BLOG_MAX_BODY_BYTES,
+  assertAgentBlogToken,
+} from "@/lib/agent-blog";
 import { checkRateLimit, getClientIp } from "@/lib/security";
 import { publishBlogPost, rejectBlogPost } from "@/lib/blog-publish";
 
@@ -27,15 +30,36 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  let body: { id?: string; action?: string };
+  let raw: string;
   try {
-    body = await request.json();
+    raw = await request.text();
+  } catch {
+    return NextResponse.json(fail("Could not read request body.", "VALIDATION_ERROR"), {
+      status: 400,
+    });
+  }
+  if (Buffer.byteLength(raw, "utf8") > AGENT_BLOG_MAX_BODY_BYTES) {
+    return NextResponse.json(
+      fail(`Payload exceeds ${AGENT_BLOG_MAX_BODY_BYTES} bytes.`, "PAYLOAD_TOO_LARGE"),
+      { status: 413 },
+    );
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
   } catch {
     return NextResponse.json(fail("Body must be valid JSON.", "VALIDATION_ERROR"), {
       status: 400,
     });
   }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return NextResponse.json(fail("Body must be a JSON object.", "VALIDATION_ERROR"), {
+      status: 400,
+    });
+  }
 
+  const body = parsed as Record<string, unknown>;
   const id = typeof body.id === "string" ? body.id.trim() : "";
   const action = body.action === "approve" || body.action === "reject" ? body.action : null;
   if (!id || !action) {
