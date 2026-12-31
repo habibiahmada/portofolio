@@ -35,7 +35,7 @@ The seed scripts write to the database in `.env.local`. Check which project it p
 | `bunx tsc --noEmit` | Types |
 | `node scripts/check-home.mjs [suite]` | The home page and navbar in a real browser |
 
-Tests use the in-memory Supabase mock (`SUPABASE_MOCK_ENABLED=true`, see `lib/supabase/server.ts`), so they never touch the real database. CI runs `tests/api.test.ts` and `tests/home.test.ts`.
+Tests use the in-memory Supabase mock (`SUPABASE_MOCK_ENABLED=true`, see `lib/supabase/server.ts`), so they never touch the real database. CI runs `bunx tsc --noEmit` and the full `bun test` suite.
 
 Run the browser checks against a production build:
 

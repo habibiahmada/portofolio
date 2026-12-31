@@ -26,5 +26,8 @@ jobs:
         run: |
           echo "Live Supabase integration tests are disabled for this repository because the project uses a free-tier instance and should not mutate the database."
 
-      - name: Run smoke test
-        run: bun test tests/api.test.ts tests/home.test.ts
+      - name: Type check
+        run: bunx tsc --noEmit
+
+      - name: Run tests
+        run: bun test
