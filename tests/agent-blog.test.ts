@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { NextRequest } from "next/server";
 import {
+  AGENT_BLOG_MAX_BODY_BYTES,
   assertAgentBlogToken,
   computeReadingTimeMinutes,
   jakartaDayWindow,
@@ -329,5 +330,66 @@ describe("POST /api/agent/blog", () => {
     expect(revised.slug).toBe("reject-then-revise");
     expect(revised.status).toBe("draft");
     expect(revised.preview_url).toMatch(/\/blog\/preview\//);
+  });
+
+  it("POST /review rejects oversized payloads with 413", async () => {
+    const { POST: review } = await import("@/app/api/agent/blog/review/route");
+    const oversized = JSON.stringify({
+      id: "draft-id",
+      action: "approve",
+      pad: "a".repeat(AGENT_BLOG_MAX_BODY_BYTES + 1),
+    });
+    const res = await review(
+      new NextRequest("http://localhost:3000/api/agent/blog/review", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${TOKEN}`,
+          "x-forwarded-for": "198.51.100.80",
+        },
+        body: oversized,
+      }),
+    );
+    expect(res.status).toBe(413);
+    const json = await res.json();
+    expect(json.error?.code).toBe("PAYLOAD_TOO_LARGE");
+  });
+
+  it("POST /review rejects non-object JSON payloads with 400", async () => {
+    const { POST: review } = await import("@/app/api/agent/blog/review/route");
+    for (const rawBody of ["null", "[]", '"approve"']) {
+      const res = await review(
+        new NextRequest("http://localhost:3000/api/agent/blog/review", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${TOKEN}`,
+            "x-forwarded-for": "198.51.100.81",
+          },
+          body: rawBody,
+        }),
+      );
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.error?.code).toBe("VALIDATION_ERROR");
+    }
+  });
+
+  it("POST /review rejects missing id or unknown action with 400", async () => {
+    const { POST: review } = await import("@/app/api/agent/blog/review/route");
+    const res = await review(
+      new NextRequest("http://localhost:3000/api/agent/blog/review", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${TOKEN}`,
+          "x-forwarded-for": "198.51.100.82",
+        },
+        body: JSON.stringify({ id: "draft-id", action: "delete" }),
+      }),
+    );
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error?.code).toBe("VALIDATION_ERROR");
   });
 });
